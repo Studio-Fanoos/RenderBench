@@ -11,8 +11,7 @@ link above; where this summary and the full text differ, the full text applies.
 
 ## Reporting
 
-Report a problem privately to the maintainers through the contact details on the Studio Fanoos
-GitHub organisation profile. For content on GitHub you can also use GitHub's "Report content"
+Report a problem privately to the maintainers by emailing info@studiofanoos.nl (subject: RenderBench conduct report). For content on GitHub you can also use GitHub's "Report content"
 feature. Reports are handled confidentially.
 
 ## Attribution

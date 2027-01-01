@@ -4,7 +4,8 @@
 
 Please report security problems privately through GitHub's private vulnerability reporting: open
 the repository's **Security** tab and choose **Report a vulnerability**. Do not open a public issue
-for a security problem.
+for a security problem. If private reporting is unavailable, email info@studiofanoos.nl
+(subject: RenderBench security report) instead.
 
 Include what you did, what happened, the RenderBench version (`renderbench --version`) and, if a
 file is involved, how to make a harmless file that shows the problem. We aim to reply within a week.
