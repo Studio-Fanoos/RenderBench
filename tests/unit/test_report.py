@@ -82,3 +82,91 @@ def test_markdown_and_csv():
     assert "| cfg-a |" in md and "pipe \\| in text" in md
     rows = list(csv.DictReader(io.StringIO(to_csv(result))))
     assert rows[0]["config_id"] == "cfg-a" and rows[0]["render_s"] == "0.8"
+
+
+def _png(path, value):
+    from PIL import Image
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.new("RGBA", (48, 27), (value, value, value, 255)).save(path)
+
+
+def test_html_answer_previews_and_hostile_file_name(tmp_path):
+    hostile = '<img src=x onerror="alert(1)">.blend'
+    cfg = {"samples": 16, "resolution": [48, 27], "resolution_percentage": 100, "device": "GPU", "gpu": "T4"}
+    manifest = {
+        "run_id": "r2",
+        "input": {"filename": hostile, "sha256": "ab" * 32},
+        "backend": {"name": "local", "gpu": None},
+        "limits": {"paid": False, "max_parallel": 1},
+        "plan": {
+            "frames": [1],
+            "frame_selection": {"range": "1-10"},
+            "configs": [
+                {**cfg, "config_id": "cfg-c", "role": "candidate"},
+                {**cfg, "samples": 512, "config_id": "cfg-r", "role": "reference"},
+            ],
+        },
+    }
+    tasks, groups = [], []
+    for i, (cid, value) in enumerate([("cfg-c", 120), ("cfg-r", 124)]):
+        out = f"frames/{cid}/f00001_r1.png"
+        _png(tmp_path / out, value)
+        tasks.append(
+            {
+                "task_id": i,
+                "config_id": cid,
+                "frame": 1,
+                "repeat": 1,
+                "group": i,
+                "cold": True,
+                "status": "ok",
+                "timings_s": {"render": 1.0 + i, "save": 0.1},
+                "output": {"file": out, "sha256": "cd" * 32},
+                "warnings": [],
+            }
+        )
+        groups.append(
+            {
+                "group": i,
+                "config_id": cid,
+                "tasks": [i],
+                "error": None,
+                "timings_s": {"local_roundtrip": 5.0, "warmup_render": 1.0, "first_frame_excess": 0.0},
+                "cost": {"kind": "none", "amount_usd": None},
+            }
+        )
+    result = {
+        "run_id": "r2",
+        "status": "completed",
+        "stop_reason": None,
+        "checks": {"blender_version_runtime": "5.3.1"},
+        "cost_total": {"kind": "none", "amount_usd": None, "includes": [], "excludes": []},
+        "groups": groups,
+        "tasks": tasks,
+        "warnings": [],
+        "quality": [
+            {
+                "config_id": "cfg-c",
+                "reference": "cfg-r",
+                "frames": 1,
+                "psnr_db": {"mean": 40.0, "min": 40.0},
+                "ssim": {"mean": 0.99, "min": 0.99},
+                "good_enough": True,
+                "thresholds": {"min_ssim": 0.98, "min_psnr_db": 38.0},
+            }
+        ],
+    }
+    page = to_html(result, manifest, tmp_path)
+    assert "<img src=x" not in page and "&lt;img src=x onerror=&quot;alert(1)&quot;&gt;.blend" in page
+    assert not re.search(r'(src|href)="(?!data:)', page), "everything must be embedded"
+    assert "<script" not in page.lower() and "@import" not in page and "url(" not in page
+    answer = page.index('class="answer"')
+    assert page.index("Cheapest setting that passes: 16 samples, T4") > answer
+    assert page.index("Cheapest setting that passes") < page.index("<table")
+    assert "no gross error" in page
+    assert page.count('src="data:image/jpeg;base64,') == 2 and 'class="diff"' in page
+    assert ">True<" not in page and ">yes<" in page
+    md = to_markdown(result, manifest)
+    assert md.splitlines()[0].startswith("# RenderBench: ") and "<img src=x" not in md
+    assert "**Cheapest setting that passes: 16 samples, T4**" in md

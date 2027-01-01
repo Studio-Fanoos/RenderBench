@@ -355,9 +355,20 @@ Sample counts, resolutions and GPU types that were not measured are not estimate
 - Compared images: the 8-bit sRGB PNG output (what gets delivered), same frame, same backend and device type as the reference. Comparing across device types (CPU vs GPU) is allowed but flagged, because the noise pattern differs.
 - **PSNR** (dB) on RGB in [0, 1]; identical images give `inf`, reported as such.
 - **SSIM** on luminance (Rec. 709 weights), Gaussian window 11x11 with σ = 1.5, K1 = 0.01, K2 = 0.03, data range 1 (Wang et al. 2004). Implemented with NumPy (separable filter, valid region only, so a 5-pixel border is ignored); tests cross-check it against a direct, unoptimised implementation of the formula.
-- Per config the report lists mean and minimum over frames, plus a difference heat map.
+- Per config the report lists mean and minimum over frames, plus a difference map (section 9.1).
 - "Good enough" is a user threshold (`--min-ssim`, `--min-psnr`). Defaults SSIM ≥ 0.98 and PSNR ≥ 38 dB are starting points to tune, not perceptual claims.
 - **Reproducibility** per config: repeats are compared to each other. Equal SHA-256 means bitwise identical; otherwise PSNR between repeats gives the noise floor. A quality difference smaller than that noise floor is reported as "not distinguishable".
+
+### 9.1 What the report shows, in order
+
+Both report.md and report.html open with the answer, so a reader who stops after the first block still has it:
+
+1. **The answer.** The cheapest candidate that passes, by whole-job cost (or wall time on a free backend), with its readable name ("48 samples, T4") and the config id small beside it. If none passes, the closest one by lowest PSNR, said plainly. Then what the whole job would cost and take (the frame range the sample was drawn from, spread over `--parallel` containers; section 8), how sure that is in words, any queue warning, what "passes" means with the thresholds used (with the defaults: no gross error, not "looks the same"), and what this benchmark run itself cost, estimated or billed.
+2. **Candidate next to reference** (HTML only). Per candidate, the sampled frame where it differs most from the reference: both renders as downscaled JPEG previews, and below them the absolute luminance difference on a calm light-to-dark ramp, full at 32 of 255 levels, with a scale bar. In dark mode the map and its bar are inverted so "no difference" is dark.
+3. **Cost and quality** (HTML only). An inline SVG scatter of whole-job cost (or time) against lowest PSNR, with the pass line; both axes are zoomed to the points and say so.
+4. **Tables**, each in its own horizontally scrolling box, with yes/no instead of booleans; then warnings, run facts and the per-group timings.
+
+The HTML is one file with no external assets, fonts or scripts: previews, maps and the chart are data URIs and inline SVG, and it follows `prefers-color-scheme`. Every string that can come from a `.blend`, a file name or a log is escaped (HTML in report.html, and raw HTML is escaped in report.md too); a test renders a run whose file name is an `<img onerror>` tag. The layout was checked in Chrome at 1280 and 390 px wide, light and dark, without horizontal page scrolling.
 
 ## 10. Detection of broken input and output
 

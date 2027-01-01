@@ -281,6 +281,33 @@ def estimate(
     return doc
 
 
+def cost_inputs(manifest: dict, result: dict, config_id: str):
+    """(rate per second, billed start range, this run's billed container seconds) for a config.
+
+    The billed container seconds come from a reconciled bill's GPU share, when the run used
+    one GPU type and the bill lists it; otherwise None.
+    """
+    pricing = manifest.get("pricing")
+    if not pricing:
+        return None, None, None
+    from renderbench.backends.modal_backend import BILLED_START_S
+    from renderbench.pricing import load_bundled
+
+    cfg = next(c for c in manifest["plan"]["configs"] if c["config_id"] == config_id)
+    b = manifest["backend"]
+    table = load_bundled(pricing["table_id"], provider=b["name"])
+    rate = table.per_second(cfg.get("gpu"), Decimal(str(b["cpu_cores"])), Decimal(str(b["memory_gib"])))
+    billed_s = None
+    total = result.get("cost_total") or {}
+    gpus = {c.get("gpu") for c in manifest["plan"]["configs"]}
+    if total.get("kind") == "billed" and len(gpus) == 1:
+        gpu = gpus.pop()
+        share = (total.get("by_resource") or {}).get(gpu or "")
+        if share is not None:
+            billed_s = float(Decimal(share) / table.gpu_rate(gpu))
+    return rate, BILLED_START_S, billed_s
+
+
 def _r(v: float | None) -> float | None:
     return None if v is None else round(v, 4)
 
@@ -320,6 +347,7 @@ __all__ = [
     "QUEUE_HINT_S",
     "EstimateError",
     "Samples",
+    "cost_inputs",
     "estimate",
     "mean_interval",
     "print_estimate",

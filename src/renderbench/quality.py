@@ -100,15 +100,49 @@ def ssim(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.mean(num / den))
 
 
-def diff_heatmap(a: np.ndarray, b: np.ndarray, max_side: int = 320) -> bytes:
-    """Small PNG showing where two images differ (absolute luminance difference, amplified 8x)."""
-    d = np.clip(np.abs(luminance(a) - luminance(b)) * 8.0, 0, 1)
-    rgb = np.stack([d, np.zeros_like(d), 1 - d], axis=-1)
-    img = Image.fromarray((rgb * 255).astype(np.uint8))
+# Difference maps: absolute luminance difference, full colour at 32 of 255 levels (8x amplified).
+DIFF_FULL_SCALE = 32 / 255
+# A calm sequential ramp, light to dark: no difference stays near white.
+DIFF_RAMP = ((0.0, (247, 247, 244)), (0.35, (190, 211, 222)), (0.7, (96, 140, 168)), (1.0, (31, 59, 87)))
+
+
+def _ramp(t: np.ndarray) -> np.ndarray:
+    xs = [x for x, _ in DIFF_RAMP]
+    channels = [np.interp(t, xs, [c[i] for _, c in DIFF_RAMP]) for i in range(3)]
+    return np.stack(channels, axis=-1).astype(np.uint8)
+
+
+def diff_heatmap(a: np.ndarray, b: np.ndarray, max_side: int = 480) -> bytes:
+    """PNG of where two images differ: |luminance difference| on a calm ramp, full at DIFF_FULL_SCALE."""
+    d = np.clip(np.abs(luminance(a) - luminance(b)) / DIFF_FULL_SCALE, 0, 1)
+    img = Image.fromarray(_ramp(d))
     img.thumbnail((max_side, max_side))
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
+    img.save(buf, format="PNG", optimize=True)
     return buf.getvalue()
 
 
-__all__ = ["check_output", "diff_heatmap", "load_rgba", "luminance", "psnr", "ssim"]
+def preview_jpeg(data: bytes, max_side: int = 480) -> bytes:
+    """A small JPEG preview of a rendered PNG, composited over mid grey where it is transparent."""
+    with Image.open(io.BytesIO(data)) as img:
+        img.load()
+        rgba = img.convert("RGBA")
+    back = Image.new("RGBA", rgba.size, (128, 128, 128, 255))
+    rgb = Image.alpha_composite(back, rgba).convert("RGB")
+    rgb.thumbnail((max_side, max_side))
+    buf = io.BytesIO()
+    rgb.save(buf, format="JPEG", quality=88)
+    return buf.getvalue()
+
+
+__all__ = [
+    "DIFF_FULL_SCALE",
+    "DIFF_RAMP",
+    "check_output",
+    "diff_heatmap",
+    "load_rgba",
+    "luminance",
+    "preview_jpeg",
+    "psnr",
+    "ssim",
+]

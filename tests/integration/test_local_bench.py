@@ -200,7 +200,7 @@ def test_reports_estimate_compare_and_reconcile(tmp_path, fake_blender, make_ble
     assert len(rows) == 4 and "| inf |" in table  # two runs x two configs; reference vs itself
 
     assert main(["report", str(run_dir), "--format", "md"]) == 0
-    assert "# RenderBench run" in capsys.readouterr().out
+    assert "# RenderBench: " in capsys.readouterr().out
     assert main(["reconcile", str(run_dir)]) == 0
     assert "no billing data" in capsys.readouterr().out
 

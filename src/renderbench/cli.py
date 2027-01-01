@@ -238,38 +238,10 @@ def cmd_scenes(args: argparse.Namespace) -> int:
     return code
 
 
-def _cost_inputs(manifest: dict, result: dict, config_id: str):
-    """(rate per second, billed start range, this run's billed container seconds) for a config.
-
-    The billed container seconds come from a reconciled bill's GPU share, when the run used
-    one GPU type and the bill lists it; otherwise None.
-    """
-    pricing = manifest.get("pricing")
-    if not pricing:
-        return None, None, None
-    from decimal import Decimal
-
-    from renderbench.backends.modal_backend import BILLED_START_S
-
-    cfg = next(c for c in manifest["plan"]["configs"] if c["config_id"] == config_id)
-    b = manifest["backend"]
-    table = load_bundled(pricing["table_id"], provider=b["name"])
-    rate = table.per_second(cfg.get("gpu"), Decimal(str(b["cpu_cores"])), Decimal(str(b["memory_gib"])))
-    billed_s = None
-    total = result.get("cost_total") or {}
-    gpus = {c.get("gpu") for c in manifest["plan"]["configs"]}
-    if total.get("kind") == "billed" and len(gpus) == 1:
-        gpu = gpus.pop()
-        share = (total.get("by_resource") or {}).get(gpu or "")
-        if share is not None:
-            billed_s = float(Decimal(share) / table.gpu_rate(gpu))
-    return rate, BILLED_START_S, billed_s
-
-
 def cmd_estimate(args: argparse.Namespace) -> int:
     import math
 
-    from renderbench.estimate import EstimateError, estimate, print_estimate
+    from renderbench.estimate import EstimateError, cost_inputs, estimate, print_estimate
     from renderbench.frames import parse_frames
     from renderbench.models import SchemaVersionError
     from renderbench.report import load_run
@@ -289,7 +261,7 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         else:
             raise ValueError(f"this run has several configs; pass --config (one of {', '.join(ids)})")
         k = args.frames_per_container or math.ceil(n / args.parallel)
-        rate, start, billed_s = _cost_inputs(manifest, result, cid)
+        rate, start, billed_s = cost_inputs(manifest, result, cid)
         doc = estimate(result, manifest, cid, n, k, args.parallel, rate, start, billed_s)
     except (OSError, ValueError, FrameSpecError, EstimateError, SchemaVersionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
