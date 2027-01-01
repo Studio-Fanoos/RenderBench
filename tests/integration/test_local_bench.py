@@ -32,8 +32,8 @@ def _run(tmp_path, fake_blender, blend, *extra):
     if not run_dirs:
         return code, None, None, None
     run_dir = run_dirs[0]
-    result = json.loads((run_dir / "result.json").read_text())
-    manifest = json.loads((run_dir / "manifest.json").read_text())
+    result = json.loads((run_dir / "result.json").read_text(encoding="utf-8"))
+    manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
     return code, run_dir, manifest, result
 
 
@@ -131,11 +131,11 @@ def test_no_paths_user_or_secrets_in_run_directory(tmp_path, fake_blender, make_
     home = str(Path.home())
     for f in run_dir.rglob("*"):
         if f.suffix in {".json", ".jsonl", ".log"}:
-            text = f.read_text()
+            text = f.read_text(encoding="utf-8")
             assert "X1X1X1" not in text
             assert home not in text
             assert str(tmp_path) not in text
-    log = next((run_dir / "logs").iterdir()).read_text()
+    log = next((run_dir / "logs").iterdir()).read_text(encoding="utf-8")
     assert "<work>" in log  # the fake prints its absolute work path, which must be replaced
 
 
@@ -175,18 +175,18 @@ def test_reports_estimate_compare_and_reconcile(tmp_path, fake_blender, make_ble
     assert code == 0
     for name in ("report.html", "report.md", "results.csv"):
         assert (run_dir / name).is_file()
-    assert "data:image/png;base64," in (run_dir / "report.html").read_text()  # heat map
+    assert "data:image/png;base64," in (run_dir / "report.html").read_text(encoding="utf-8")  # heat map
 
     est = tmp_path / "estimate.json"
     assert main(["estimate", str(run_dir), "--frames", "1-450", "--parallel", "10", "-o", str(est)]) == 0
-    doc = json.loads(est.read_text())
+    doc = json.loads(est.read_text(encoding="utf-8"))
     jsonschema.validate(doc, json_schema("estimate"))
     assert doc["method"]["n_frames"] == 3 and doc["method"]["n_overhead"] == 3
     assert doc["job"]["frames_per_container"] == 45 and doc["cost_usd"] is None
 
     ref = next(
         c["config_id"]
-        for c in json.loads((run_dir / "manifest.json").read_text())["plan"]["configs"]
+        for c in json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))["plan"]["configs"]
         if c["role"] == "reference"
     )
     capsys.readouterr()
@@ -227,7 +227,7 @@ def test_doctor_modal_never_shows_credentials(capsys, monkeypatch, tmp_path):
 def test_builtin_scene_build_and_bench(tmp_path, fake_blender, capsys):
     out = tmp_path / "scenes"
     assert main(["scenes", "build", "all", "--out", str(out), "--blender", str(fake_blender)]) == 0
-    doc = json.loads((out / "glass_bottle.scene.json").read_text())
+    doc = json.loads((out / "glass_bottle.scene.json").read_text(encoding="utf-8"))
     assert doc["scene"] == "glass_bottle" and doc["license"] == "CC0-1.0" and doc["fps"] == 30
     assert (out / "glass_bottle.blend").read_bytes().startswith(b"BLENDER")
     runs = tmp_path / "runs"
@@ -235,7 +235,7 @@ def test_builtin_scene_build_and_bench(tmp_path, fake_blender, capsys):
         ["bench", "--scene", "cardboard_box", "--blender", str(fake_blender), "--out", str(runs), *SMALL]
     )
     assert code == 0
-    result = json.loads(next(runs.iterdir()).joinpath("result.json").read_text())
+    result = json.loads(next(runs.iterdir()).joinpath("result.json").read_text(encoding="utf-8"))
     assert all(g["timings_s"]["scene_build"] is not None for g in result["groups"])
 
 

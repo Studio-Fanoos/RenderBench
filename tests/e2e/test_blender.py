@@ -29,12 +29,12 @@ def scenes(tmp_path_factory):
 
 
 def _result(runs: Path) -> dict:
-    return json.loads(next(runs.iterdir()).joinpath("result.json").read_text())
+    return json.loads(next(runs.iterdir()).joinpath("result.json").read_text(encoding="utf-8"))
 
 
 def test_scenes_build_with_expected_properties(scenes):
     for name in ("ceramic_mug", "glass_bottle", "cardboard_box"):
-        doc = json.loads((scenes / f"{name}.scene.json").read_text())
+        doc = json.loads((scenes / f"{name}.scene.json").read_text(encoding="utf-8"))
         assert doc["blender_version"].startswith("5.3"), doc
         assert doc["objects"] >= 7 and doc["frame_end"] == 450 and doc["fps"] == 30
         assert doc["turntable_deg_at_halfway"] == pytest.approx(180.0, abs=0.01)  # one linear turn

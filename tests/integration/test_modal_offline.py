@@ -33,7 +33,12 @@ def _bench(tmp_path, blend, *extra):
     if not dirs:
         return code, None, None, None
     d = dirs[0]
-    return code, d, json.loads((d / "manifest.json").read_text()), json.loads((d / "result.json").read_text())
+    return (
+        code,
+        d,
+        json.loads((d / "manifest.json").read_text(encoding="utf-8")),
+        json.loads((d / "result.json").read_text(encoding="utf-8")),
+    )
 
 
 def test_dry_run_shows_worst_case_and_submits_nothing(tmp_path, fake_gateway, make_blend, capsys):
