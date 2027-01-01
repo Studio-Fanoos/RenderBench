@@ -3,7 +3,10 @@
 A real RenderBench run on Modal, 2027-01-01, kept as an example of the output. No paths, user names
 or account data are in these files.
 
-- `report.html`: the one-file HTML report (open it in a browser; it works offline).
+- `report.html`: the one-file HTML report (open it in a browser; it works offline). It follows the
+  system's light or dark mode and fits a phone screen:
+
+  <img src="../images/report-phone-dark.png" alt="The same report on a phone in dark mode" width="260">
 - `run/`: the run's `manifest.json`, `result.json`, `results.csv` and `report.md`. The rendered frames
   and logs are left out to keep the repository small, so `renderbench report docs/example/run`
   works but shows no previews.

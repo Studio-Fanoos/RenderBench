@@ -43,8 +43,8 @@
         "t": 0.1122
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.004662",
+        "kind": "allocated",
+        "amount_usd": "0.002868",
         "billable_s": {
           "container": 21.177
         },
@@ -92,8 +92,8 @@
         "t": 0.1018
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.004425",
+        "kind": "allocated",
+        "amount_usd": "0.002722",
         "billable_s": {
           "container": 20.099
         },
@@ -141,8 +141,8 @@
         "t": 0.1052
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.005068",
+        "kind": "allocated",
+        "amount_usd": "0.003117",
         "billable_s": {
           "container": 23.02
         },
@@ -190,8 +190,8 @@
         "t": 0.0986
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.004630",
+        "kind": "allocated",
+        "amount_usd": "0.002848",
         "billable_s": {
           "container": 21.03
         },
@@ -239,8 +239,8 @@
         "t": 0.1078
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.006068",
+        "kind": "allocated",
+        "amount_usd": "0.003732",
         "billable_s": {
           "container": 27.561
         },
@@ -288,8 +288,8 @@
         "t": 0.1099
       },
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.005955",
+        "kind": "allocated",
+        "amount_usd": "0.003663",
         "billable_s": {
           "container": 27.049
         },
@@ -338,8 +338,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002245",
+        "kind": "allocated",
+        "amount_usd": "0.001381",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -383,8 +383,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002417",
+        "kind": "allocated",
+        "amount_usd": "0.001487",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -428,8 +428,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002221",
+        "kind": "allocated",
+        "amount_usd": "0.001366",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -473,8 +473,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002204",
+        "kind": "allocated",
+        "amount_usd": "0.001356",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -518,8 +518,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002592",
+        "kind": "allocated",
+        "amount_usd": "0.001594",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -563,8 +563,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002476",
+        "kind": "allocated",
+        "amount_usd": "0.001523",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -608,8 +608,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002315",
+        "kind": "allocated",
+        "amount_usd": "0.001424",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -653,8 +653,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002315",
+        "kind": "allocated",
+        "amount_usd": "0.001424",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -698,8 +698,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002977",
+        "kind": "allocated",
+        "amount_usd": "0.001831",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -743,8 +743,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.003091",
+        "kind": "allocated",
+        "amount_usd": "0.001901",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -788,8 +788,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.002906",
+        "kind": "allocated",
+        "amount_usd": "0.001787",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -833,8 +833,8 @@
       },
       "warnings": [],
       "cost": {
-        "kind": "estimated",
-        "amount_usd": "0.003049",
+        "kind": "allocated",
+        "amount_usd": "0.001875",
         "basis": {
           "pricing_table": "modal-2027-01-01",
           "rate_per_s": "0.00022016"
@@ -854,18 +854,25 @@
   },
   "warnings": [],
   "cost_total": {
-    "kind": "estimated",
-    "amount_usd": "0.0308",
+    "kind": "billed",
+    "amount_usd": "0.01894982",
     "includes": [
       "container_startup",
       "render",
-      "idle_scaledown"
+      "idle_scaledown",
+      "image_build",
+      "egress"
     ],
     "excludes": [
-      "image_build",
-      "volume_storage",
-      "egress"
-    ]
+      "credits"
+    ],
+    "estimated_usd": "0.0308",
+    "source": "Modal billing report, 1 row(s), hours 2027-01-01 12:00 UTC, before credits",
+    "by_resource": {
+      "CPU": "0.00451977",
+      "Memory": "0.00153006",
+      "T4": "0.01289998"
+    }
   },
   "quality": [
     {

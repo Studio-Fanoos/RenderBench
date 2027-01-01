@@ -478,7 +478,7 @@ CLI, reports (HTML, Markdown, CSV, JSON), config and schemas use only the standa
 3. Name: RenderBench.
 4. SSIM 0.98 and PSNR 38 dB are starting values; section 18 adds what the sweep on the built-in scenes showed.
 
-## 18. Verification log (phase 2)
+## 18. Verification log (phases 2 and 3)
 
 All runs on 2027-01-01 with Blender 5.3.1 (pinned tarball), Modal SDK 1.7.1, GPU T4, 4 cores and 8 GiB per container, through `renderbench bench --backend modal --paid --budget 0.50` unless noted. Costs: RenderBench's estimate, and Modal's billing report (`reconcile`, before credits) once the hour had closed.
 
@@ -502,6 +502,17 @@ All runs on 2027-01-01 with Blender 5.3.1 (pinned tarball), Modal SDK 1.7.1, GPU
 | 14 | 11:21 | step 2 with the output limit (18.2) | 0.4988 | 0.0921 | 0.0866 | 450/450 ok, 73 frames returned |
 
 Total: estimated 0.51 USD, billed 0.30 USD (limit for the phase: 2.00 USD, 0.50 per run). Afterwards `modal app list` showed only these `renderbench-*` apps, all stopped.
+
+Phase 3, same setup (limit for phases 2 and 3 together: 2.00 USD, 0.50 per run):
+
+| # | Run (UTC) | Purpose | Worst case | Estimated | Billed | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| 15 | 12:30 | `scenes build cardboard_box --backend modal` (first real build on Modal, behind the same `--paid --budget` gate as `bench`) | 0.0349 | n/a | 0.0001 | ok: a 648 KB `.blend` in 10 s; CPU and memory only, the image was already built |
+| 16 | 12:31 | the `.blend` from run 15, uploaded like a user's own file: 16 and 48 vs 512 spp, 540x960, 4 frames, 2 per container ([docs/example](example/)) | 0.4982 | 0.0308 | 0.0189 | 12/12 ok |
+| 17 | 12:32 | second 450-frame trial, step 1: 6 sampled frames in 3 containers, 216x384, 16 spp | 0.4991 | 0.0295 | 0.0062 | ok |
+| 18 | 12:34 | step 2: all 450 frames, 3 containers of 150, `--timeout 2.8` | 0.4592 | 0.0929 | 0.0829 | 450/450 rendered, 75 frames returned (output limit) |
+
+Total phase 3: billed 0.11 USD; phases 2 and 3 together 0.41 USD. Refused before anything started: a 16/32/48 vs 512 sweep in 8 containers (worst case 0.60 USD) and the full job without `--timeout` (3.17 USD, since the automatic task timeout never goes below 30 s). Afterwards all `renderbench-*` apps were stopped.
 
 ### 18.2 Items that were marked (verify)
 
@@ -556,4 +567,18 @@ After phase 2 the estimate was changed (section 8.3): cost now uses the time ins
 | Wall time (s) | 216 [160, 272] | 216 [160, 272], with a warning that run 11 waited for capacity (starts up to 95 s) | 140 |
 
 With run 11's own bill counted (reconciled, 0.76 s billed start per container) the cost point is 0.0927 with the same bounds. Cost and billable time now fall inside the interval; wall time still does not, and the estimate now says why. **This is no evidence for the new method:** the change was made after seeing these runs and recomputed on the same data. Section 18.7 is the test with an estimate fixed before the job ran.
+
+### 18.7 Second trial, estimate fixed before the job ran
+
+Scene `cardboard_box` (not the mug of 18.5), same job shape: 450 frames, 216x384, 16 spp, 150 frames per container, 3 in parallel. Step 1 (run 17) sampled 6 frames in 3 containers. The estimate was saved at 12:33:42 UTC, before step 2 started, with its SHA-256 recorded (e7d2d13f2e8b3e7df6f617fbfa024eb3866d1826b74ab12b9b22cb1ab6359b85). It carried the warning that step 1 had container starts of up to 37 s, which points to waiting for capacity.
+
+| | Estimate (12:33:42) | Run 18, measured | Inside? |
+| --- | --- | --- | --- |
+| Billable seconds | 401.8 [348.0, 471.8] | 376.0 billed GPU seconds | yes |
+| Cost (USD) | 0.0885 [0.0766, 0.1039] | 0.0829 billed | yes |
+| Wall time (s) | 168.8 [151.0, 186.6] | 139.4 | **no, lower** |
+
+Cost and billable time fell inside the interval; the point values were about 7% high. Wall time did not: step 1 waited 36 to 37 s per container start, step 2 only 12 to 13 s, and the estimate takes its starts from step 1. The warning named exactly this risk, but the number was still outside its interval. Billed GPU time was within about 1 s of the measured time inside the containers (377.1 s), so the billed part of the start was close to zero here; runs 16 and 17 gave 0.4 and 3.2 s per container, inside the range used (0 to 8.4 s).
+
+What this shows: one trial where the cost interval, fixed in advance, covered the bill. What it does not show: that the 90% claim holds in general, or anything for other GPUs, longer frames or larger jobs. Wall time depends on Modal's queue and is not predicted well from a sample run that waited; the estimate says so instead of hiding it.
 

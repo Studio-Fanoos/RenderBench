@@ -39,5 +39,6 @@ Open:
   reporting contact in CODE_OF_CONDUCT.md if the organisation profile has none.
 - Scene manifests: rebuild with the CI artifact `scene-manifests` whenever `scenes/build.py` changes.
 - Not tested for real: GPUs other than T4, local GPU renders with real Blender.
-- The estimate has two full-job trials (DESIGN.md 18.5 to 18.7); wall time missed in both because
-  the sample runs waited for capacity. More trials are needed before claiming coverage.
+- The estimate has two full-job trials (DESIGN.md 18.5 to 18.7). In the second, fixed in advance,
+  cost and billable time fell inside the interval; wall time missed in both because the sample runs
+  waited for capacity. More trials are needed before claiming coverage.

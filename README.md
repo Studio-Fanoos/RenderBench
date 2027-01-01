@@ -122,7 +122,13 @@ niche, and the production render belongs in farmhand or Flamenco.
 
 - **Tested narrowly.** Blender 5.3.1 only (CI on Linux CPU, Modal on T4). No other GPU types have run
   for real, and local GPU renders have not been tested with a real Blender.
-- **The estimate has been checked against two full jobs only.** TRIAL_SUMMARY
+- **The estimate has been checked against two full jobs only.** In the first (a mug scene, 450
+  frames) the estimate was about 60% too high on cost: it counted waiting for a free GPU as billed
+  time. After that was changed, a second trial on another scene, with the estimate saved before the
+  job ran, came out inside the cost interval (0.0829 USD billed, estimated 0.0885 [0.0766, 0.1039]),
+  but the wall time was shorter than the interval because the sample run had waited in a queue and
+  the full job had not. Details in DESIGN.md sections 18.5 to 18.7. Two trials prove nothing about
+  coverage in general.
 - **Wall time depends on Modal's queue.** The estimate takes container starts from the sample run;
   if that run waited for capacity, the estimate says so, but a later run may wait longer or not at
   all.
