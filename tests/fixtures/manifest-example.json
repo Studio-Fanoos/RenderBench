@@ -1,0 +1,101 @@
+{
+  "schema": "renderbench/manifest",
+  "schema_version": "1.0",
+  "run_id": "2027-01-01T104500Z-7f3a",
+  "created_at": "2027-01-01T10:45:00Z",
+  "tool": {
+    "name": "renderbench",
+    "version": "0.1.0"
+  },
+  "input": {
+    "filename": "product.blend",
+    "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+    "size_bytes": 812345,
+    "header": {
+      "file_version": 503,
+      "format_version": 1,
+      "pointer_size": 8,
+      "endian": "little",
+      "compression": "zstd"
+    },
+    "scene": "Scene",
+    "builtin_scene": null
+  },
+  "plan": {
+    "frames": [
+      37,
+      181,
+      402
+    ],
+    "frame_selection": {
+      "range": "1-450",
+      "method": "stratified",
+      "n": 3,
+      "seed": 7
+    },
+    "repeat": 2,
+    "configs": [
+      {
+        "config_id": "cfg-9c1e",
+        "engine": "CYCLES",
+        "samples": 48,
+        "resolution": [
+          1080,
+          1920
+        ],
+        "resolution_percentage": 100,
+        "denoiser": "scene",
+        "device": "GPU",
+        "role": "candidate"
+      }
+    ],
+    "container_groups": [
+      [
+        0,
+        1,
+        2
+      ]
+    ]
+  },
+  "backend": {
+    "name": "modal",
+    "gpu": "L40S",
+    "cpu_cores": 2.0,
+    "memory_gib": 8.0,
+    "region": null,
+    "blender_version": "5.3.1",
+    "image": {
+      "strategy": "blender-tarball",
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    }
+  },
+  "limits": {
+    "paid": true,
+    "budget_usd": "0.50",
+    "max_parallel": 5,
+    "task_timeout_s": 300,
+    "retries": 0
+  },
+  "pricing": {
+    "table_id": "modal-2027-01-01",
+    "retrieved": "2027-01-01",
+    "source": "https://modal.com/pricing",
+    "sha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "uploads": [
+    {
+      "name": "product.blend",
+      "size_bytes": 812345,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    {
+      "name": "runner.py",
+      "size_bytes": 9120,
+      "sha256": "abababababababababababababababababababababababababababababababab"
+    }
+  ],
+  "environment": {
+    "host_os": "macOS-27.0-arm64",
+    "python": "3.12.x"
+  }
+}

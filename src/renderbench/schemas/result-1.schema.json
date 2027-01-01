@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:renderbench:schema:result:1",
+  "title": "RenderBench run result, major version 1",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "run_id",
+    "status",
+    "tasks",
+    "checks",
+    "cost_total"
+  ],
+  "properties": {
+    "schema": {
+      "const": "renderbench/result"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "completed",
+        "partial",
+        "failed",
+        "stopped"
+      ]
+    },
+    "stop_reason": {
+      "enum": [
+        null,
+        "budget",
+        "timeout",
+        "cancelled",
+        "error"
+      ]
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "task_id",
+          "config_id",
+          "frame",
+          "repeat",
+          "cold",
+          "timings_s",
+          "output",
+          "cost"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "config_id": {
+            "type": "string"
+          },
+          "frame": {
+            "type": "integer"
+          },
+          "repeat": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "group": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cold": {
+            "type": "boolean"
+          },
+          "timings_s": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          },
+          "gpu": {
+            "type": "object",
+            "required": [
+              "source"
+            ],
+            "properties": {
+              "source": {
+                "enum": [
+                  "nvidia-smi",
+                  "unavailable"
+                ]
+              }
+            }
+          },
+          "output": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sha256": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "checks": {
+                "type": "object"
+              }
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cost": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "billed",
+                  "allocated",
+                  "estimated",
+                  "user_supplied",
+                  "none"
+                ]
+              },
+              "amount_usd": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d+(\\.\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "billable_s": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "basis": {
+                "type": "object"
+              },
+              "includes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "excludes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "checks": {
+      "type": "object",
+      "required": [
+        "source_unchanged"
+      ],
+      "properties": {
+        "source_unchanged": {
+          "type": "boolean"
+        },
+        "missing_assets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cost_total": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "billed",
+            "allocated",
+            "estimated",
+            "user_supplied",
+            "none"
+          ]
+        },
+        "amount_usd": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "billable_s": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "basis": {
+          "type": "object"
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "quality": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "config_id",
+          "reference",
+          "frames"
+        ]
+      }
+    }
+  }
+}

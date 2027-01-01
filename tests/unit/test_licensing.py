@@ -1,0 +1,41 @@
+"""Structural rules from DESIGN.md sections 11 and 14."""
+
+import ast
+from pathlib import Path
+
+import renderbench
+from renderbench.backends.base import BLENDER_SAFE_ARGS
+
+PKG = Path(renderbench.__file__).parent
+GPL_DIRS = {"blender_side", "scenes"}
+
+
+def _imports(path: Path) -> set[str]:
+    tree = ast.parse(path.read_text("utf-8"))
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name.split(".")[0] for a in node.names)
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            names.add(node.module.split(".")[0])
+    return names
+
+
+def test_mit_part_never_imports_bpy():
+    for path in PKG.rglob("*.py"):
+        rel = path.relative_to(PKG)
+        if rel.parts[0] in GPL_DIRS:
+            continue
+        assert "bpy" not in _imports(path), f"{rel} imports bpy but is MIT-licensed"
+
+
+def test_gpl_files_carry_spdx_header():
+    for d in GPL_DIRS:
+        for path in (PKG / d).rglob("*.py"):
+            assert "SPDX-License-Identifier: GPL-3.0-or-later" in path.read_text("utf-8").splitlines()[0]
+
+
+def test_blender_is_always_started_without_autoexec():
+    assert "--disable-autoexec" in BLENDER_SAFE_ARGS
+    assert "--factory-startup" in BLENDER_SAFE_ARGS
+    assert "--enable-autoexec" not in BLENDER_SAFE_ARGS

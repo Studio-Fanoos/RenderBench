@@ -1,0 +1,38 @@
+# Modal list prices for Functions, on-demand, per second, USD.
+# Read by hand from the source page on the date below. Update by adding a new file;
+# never edit a published table, so old manifests keep pointing at what they used.
+
+id = "modal-2027-01-01"
+provider = "modal"
+currency = "USD"
+retrieved = 2027-01-01
+source = "https://modal.com/pricing"
+unit = "per_second"
+
+notes = [
+    "Billable time includes application load, input processing and the idle window before scale-down (default 60 s).",
+    "CPU is billed per physical core (2 vCPU equivalent), minimum 0.125 core per container.",
+    "Memory minimum 128 MiB per container.",
+    "Region selection costs 1.15 to 1.75x base prices; non-preemptible execution 3x base prices.",
+]
+
+[gpu]
+B300 = "0.002497"
+B200 = "0.002081"
+H200 = "0.001386"
+H100 = "0.001192"
+RTX-PRO-6000 = "0.000942"
+A100-80GB = "0.000747"
+A100-40GB = "0.000608"
+L40S = "0.000553"
+A10 = "0.000275"
+L4 = "0.000206"
+T4 = "0.000150"
+
+[cpu]
+per_core_second = "0.0000131"
+min_cores = "0.125"
+
+[memory]
+per_gib_second = "0.00000222"
+min_mib = 128

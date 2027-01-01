@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:renderbench:schema:manifest:1",
+  "title": "RenderBench run manifest, major version 1",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "run_id",
+    "created_at",
+    "tool",
+    "input",
+    "plan",
+    "backend",
+    "limits",
+    "uploads"
+  ],
+  "properties": {
+    "schema": {
+      "const": "renderbench/manifest"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{6}Z-[0-9a-f]{4}$"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "tool": {
+      "type": "object",
+      "required": [
+        "name",
+        "version"
+      ],
+      "properties": {
+        "name": {
+          "const": "renderbench"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "required": [
+        "filename",
+        "sha256",
+        "size_bytes"
+      ],
+      "properties": {
+        "filename": {
+          "type": "string",
+          "not": {
+            "pattern": "[/\\\\]"
+          }
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "size_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "header": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "scene": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "builtin_scene": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "frames",
+        "repeat",
+        "configs"
+      ],
+      "properties": {
+        "frames": {
+          "type": "array",
+          "items": {
+            "type": "integer"
+          },
+          "minItems": 1
+        },
+        "frame_selection": {
+          "type": "object"
+        },
+        "repeat": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "configs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "config_id",
+              "engine",
+              "samples"
+            ],
+            "properties": {
+              "config_id": {
+                "type": "string"
+              },
+              "engine": {
+                "const": "CYCLES"
+              },
+              "samples": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "resolution": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "resolution_percentage": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100
+              },
+              "denoiser": {
+                "type": "string"
+              },
+              "device": {
+                "enum": [
+                  "CPU",
+                  "GPU"
+                ]
+              },
+              "role": {
+                "enum": [
+                  "candidate",
+                  "reference"
+                ]
+              }
+            }
+          }
+        },
+        "container_groups": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "backend": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "local",
+            "modal"
+          ]
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "required": [
+        "paid"
+      ],
+      "properties": {
+        "paid": {
+          "type": "boolean"
+        },
+        "budget_usd": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_parallel": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "task_timeout_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "if": {
+        "properties": {
+          "paid": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "budget_usd"
+        ],
+        "properties": {
+          "budget_usd": {
+            "type": "string",
+            "pattern": "^\\d+(\\.\\d+)?$"
+          }
+        }
+      }
+    },
+    "pricing": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "table_id",
+        "retrieved",
+        "source"
+      ],
+      "properties": {
+        "table_id": {
+          "type": "string"
+        },
+        "retrieved": {
+          "type": "string",
+          "format": "date"
+        },
+        "source": {
+          "type": "string",
+          "pattern": "^https://"
+        }
+      }
+    },
+    "uploads": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "size_bytes",
+          "sha256"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "environment": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "schema": "renderbench/estimate",
+  "schema_version": "1.0",
+  "run_id": "2027-01-01T104500Z-7f3a",
+  "config_id": "cfg-9c1e",
+  "job": {
+    "frames": 450,
+    "frames_per_container": 45,
+    "parallel": 10
+  },
+  "method": {
+    "name": "t-interval-fpc-bonferroni",
+    "confidence": 0.9,
+    "n_frames": 5,
+    "n_overhead": 5,
+    "label": "≥ 90 % joint coverage under the stated assumptions"
+  },
+  "billable_s": {
+    "point": 2180.0,
+    "low": 2010.0,
+    "high": 2390.0
+  },
+  "wall_s": {
+    "point": 240.0,
+    "low": 221.0,
+    "high": 262.0
+  },
+  "cost_usd": {
+    "point": "1.29",
+    "low": "1.19",
+    "high": "1.42"
+  },
+  "cost_kind": "estimated",
+  "pricing": {
+    "table_id": "modal-2027-01-01"
+  },
+  "assumptions": [
+    "sampled frames represent the range",
+    "no queueing for capacity",
+    "list prices from modal-2027-01-01",
+    "no retries"
+  ]
+}

@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:renderbench:schema:estimate:1",
+  "title": "RenderBench job estimate, major version 1",
+  "type": "object",
+  "required": [
+    "schema",
+    "schema_version",
+    "run_id",
+    "config_id",
+    "job",
+    "method",
+    "billable_s",
+    "wall_s",
+    "cost_usd",
+    "assumptions"
+  ],
+  "properties": {
+    "schema": {
+      "const": "renderbench/estimate"
+    },
+    "schema_version": {
+      "type": "string",
+      "pattern": "^1\\.\\d+$"
+    },
+    "run_id": {
+      "type": "string"
+    },
+    "config_id": {
+      "type": "string"
+    },
+    "job": {
+      "type": "object",
+      "required": [
+        "frames",
+        "frames_per_container",
+        "parallel"
+      ],
+      "properties": {
+        "frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frames_per_container": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "parallel": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "required": [
+        "name",
+        "confidence",
+        "n_frames",
+        "n_overhead"
+      ],
+      "properties": {
+        "name": {
+          "enum": [
+            "t-interval-fpc-bonferroni",
+            "point-only"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "n_frames": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "n_overhead": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "label": {
+          "type": "string"
+        }
+      }
+    },
+    "billable_s": {
+      "type": "object",
+      "required": [
+        "point"
+      ],
+      "properties": {
+        "point": {
+          "type": "number",
+          "minimum": 0
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "wall_s": {
+      "type": "object",
+      "required": [
+        "point"
+      ],
+      "properties": {
+        "point": {
+          "type": "number",
+          "minimum": 0
+        },
+        "low": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "high": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "cost_usd": {
+      "type": "object",
+      "required": [
+        "point"
+      ],
+      "properties": {
+        "point": {
+          "type": "string",
+          "pattern": "^\\d+(\\.\\d+)?$"
+        },
+        "low": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "high": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^\\d+(\\.\\d+)?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "cost_kind": {
+      "const": "estimated"
+    },
+    "pricing": {
+      "type": "object"
+    },
+    "assumptions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    }
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema": "renderbench/result",
+  "schema_version": "1.0",
+  "run_id": "2027-01-01T104500Z-7f3a",
+  "status": "completed",
+  "stop_reason": null,
+  "tasks": [
+    {
+      "task_id": 0,
+      "config_id": "cfg-9c1e",
+      "frame": 37,
+      "repeat": 1,
+      "group": 0,
+      "cold": true,
+      "timings_s": {
+        "queue_and_cold_start": 11.8,
+        "blender_start": 1.9,
+        "scene_load": 0.7,
+        "render": 4.4,
+        "save": 0.1,
+        "task_wall": 7.1,
+        "local_roundtrip": 18.9
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "NVIDIA L40S",
+        "util_mean": 0.91,
+        "util_max": 1.0,
+        "mem_max_mib": 2210
+      },
+      "output": {
+        "file": "frames/cfg-9c1e/f0037_r1.png",
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000001",
+        "width": 1080,
+        "height": 1920,
+        "checks": {
+          "decodes": true,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.02
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.0050",
+        "billable_s": {
+          "gpu": 7.1,
+          "cpu_core_s": 14.2,
+          "memory_gib_s": 56.8
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01"
+        }
+      }
+    }
+  ],
+  "checks": {
+    "blender_version_runtime": "5.3.1",
+    "file_newer_than_runtime": false,
+    "missing_assets": [],
+    "source_unchanged": true
+  },
+  "cost_total": {
+    "kind": "estimated",
+    "amount_usd": "0.0312",
+    "includes": [
+      "container_startup",
+      "render",
+      "idle_scaledown"
+    ],
+    "excludes": [
+      "image_build",
+      "volume_storage",
+      "egress"
+    ]
+  },
+  "quality": [
+    {
+      "config_id": "cfg-9c1e",
+      "reference": "cfg-ref1",
+      "frames": 3,
+      "psnr_db": {
+        "mean": 39.2,
+        "min": 37.9
+      },
+      "ssim": {
+        "mean": 0.987,
+        "min": 0.981
+      },
+      "repeat_noise_psnr_db": 44.1,
+      "bitwise_identical_repeats": false
+    }
+  ]
+}

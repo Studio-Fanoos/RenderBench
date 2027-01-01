@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# RenderBench output
+runs/
+*.blend
+*.blend1
+*.blend@
+scenes-out/
+
+# Secrets and local settings: never commit
+.env
+.env.*
+*.toml.local
+.modal.toml
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
