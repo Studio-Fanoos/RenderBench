@@ -251,9 +251,25 @@ def test_modal_scene_build_offline(tmp_path, fake_blender, monkeypatch):
     FakeGateway.configure([str(fake_blender)])
     monkeypatch.setattr(modal_backend, "GATEWAY", FakeGateway)
     out = tmp_path / "scenes"
-    assert main(["scenes", "build", "ceramic_mug", "--backend", "modal", "--out", str(out)]) == 0
+    FakeGateway.last = None
+    base = ["scenes", "build", "ceramic_mug", "--backend", "modal", "--out", str(out)]
+    assert main(base) == 2 and FakeGateway.last is None  # paid backend without --paid and --budget
+    assert main([*base, "--paid", "--budget", "0.01", "--yes"]) == 2 and FakeGateway.last is None
+    assert main([*base, "--paid", "--budget", "0.10", "--yes"]) == 0
     assert FakeGateway.last.scene_build and FakeGateway.last.exited
     assert (out / "ceramic_mug.scene.json").is_file()
+
+
+def test_scene_build_worst_case_covers_every_billable_second():
+    from decimal import Decimal
+
+    from renderbench.backends import modal_backend as mb
+    from renderbench.pricing import load_bundled
+
+    table = load_bundled("modal-2027-01-01")
+    rate = table.per_second(None, Decimal("4"), Decimal("8"))
+    seconds = mb.STARTUP_TIMEOUT_S + mb.scene_build_timeout_s() + 10 + mb.SCALEDOWN_S
+    assert mb.scene_build_worst_case(3, table) >= 3 * rate * Decimal(str(seconds)) + Decimal("0.02")
 
 
 @pytest.mark.skipif(

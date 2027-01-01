@@ -82,6 +82,7 @@ renderbench version
 renderbench doctor   [--backend local|modal] [--blender PATH]
 renderbench inspect  SCENE.blend [--deep] [--blender PATH]
 renderbench scenes   list | build NAME|all --out DIR [--backend local|modal] [--blender PATH]
+                     [--paid --budget USD [--yes]]   (required with --backend modal)
 renderbench bench    SCENE.blend | --scene NAME   [options]
 renderbench estimate RUN_DIR --frames RANGE [--parallel N] [--frames-per-container K] [--config ID] [-o PATH]
 renderbench compare  RUN_DIR [RUN_DIR ...] [--reference RUN_DIR:CONFIG]

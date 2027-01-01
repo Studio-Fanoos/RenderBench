@@ -103,6 +103,24 @@ def group_costs(plan, table, builtin: bool) -> list[GroupCost]:
     return out
 
 
+def scene_build_timeout_s() -> int:
+    from renderbench.execute import SCENE_BUILD_TIMEOUT_S
+
+    return math.ceil(SCENE_BUILD_TIMEOUT_S + TRANSFER_MARGIN_S)
+
+
+def scene_build_worst_case(n_scenes: int, table) -> Decimal:
+    """Worst case of building scenes on Modal: one CPU container per scene, plus the build allowance."""
+    from decimal import ROUND_UP
+
+    from renderbench.budget import CENT, IMAGE_BUILD_ALLOWANCE_USD, SLACK_S
+
+    rate = table.per_second(None, Decimal(str(CPU_CORES)), Decimal(MEMORY_MIB) / 1024)
+    seconds = STARTUP_TIMEOUT_S + scene_build_timeout_s() + SLACK_S + SCALEDOWN_S
+    per_scene = (rate * Decimal(str(seconds))).quantize(CENT, rounding=ROUND_UP)
+    return per_scene * n_scenes + IMAGE_BUILD_ALLOWANCE_USD
+
+
 def cost_function(table):
     """Estimated cost of one group from its local round trip (DESIGN.md section 8.2)."""
     cores, mem = Decimal(str(CPU_CORES)), Decimal(MEMORY_MIB) / 1024
@@ -208,14 +226,13 @@ class ModalGateway:
             name = f"render_{(gpu or 'cpu').lower().replace('-', '_')}"
             self._fns[gpu] = app.function(name=name, gpu=gpu, timeout=math.ceil(timeout), **common)(render)
         if self.scene_build:
-            from renderbench.execute import SCENE_BUILD_TIMEOUT_S
 
             def build(name: str) -> dict:
                 from renderbench.execute import build_scene
 
                 return build_scene(name, [BLENDER_PATH])
 
-            timeout = math.ceil(SCENE_BUILD_TIMEOUT_S + TRANSFER_MARGIN_S)
+            timeout = scene_build_timeout_s()
             self._fns["build"] = app.function(name="build_scene", timeout=timeout, **common)(build)
         self._ctx = app.run(name=f"renderbench-{self.run_id}")
         self._ctx.__enter__()
@@ -378,5 +395,6 @@ __all__ = [
     "cost_function",
     "group_costs",
     "image_info",
+    "scene_build_worst_case",
     "sdk_status",
 ]

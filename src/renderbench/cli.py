@@ -178,9 +178,37 @@ def cmd_scenes(args: argparse.Namespace) -> int:
         return EXIT_REFUSED
     if args.backend == "modal":
         from renderbench.backends import modal_backend as mb
-        from renderbench.report import IMAGE_BUILD
+        from renderbench.budget import BudgetError, check_paid_gate
+        from renderbench.report import GUARANTEE, IMAGE_BUILD
 
-        print(f"Modal: one CPU container per scene, billed at CPU and memory rates. {IMAGE_BUILD}")
+        try:
+            gate = check_paid_gate(True, args.paid, args.budget, args.confirm_budget)
+            worst = mb.scene_build_worst_case(len(names), load_bundled(provider="modal"))
+        except (BudgetError, PricingError) as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_REFUSED
+        print(
+            f"Modal: {len(names)} CPU container(s), one per scene, one at a time. "
+            f"Worst case (RenderBench estimate): {worst} USD. {IMAGE_BUILD} {GUARANTEE}"
+        )
+        if not gate.allowed:
+            print(f"refused: {gate.reason}", file=sys.stderr)
+            return EXIT_REFUSED
+        if worst > gate.budget_usd:
+            print(
+                f"refused: worst case {worst} USD is above the budget of {gate.budget_usd} USD",
+                file=sys.stderr,
+            )
+            return EXIT_REFUSED
+        if not args.yes:
+            if not sys.stdin.isatty():
+                print(
+                    "refused: paid run without a terminal; add --yes after checking the plan", file=sys.stderr
+                )
+                return EXIT_REFUSED
+            if input(f"Spend up to {worst} USD on Modal? [y/N] ").strip().lower() != "y":
+                print("cancelled")
+                return EXIT_REFUSED
         gateway = mb.GATEWAY(new_run_id(), mb.DEFAULT_BLENDER, {}, 1, scene_build=True)
     else:
         from renderbench.backends.local import BlenderNotFound, LocalScenes, resolve_blender
@@ -586,6 +614,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out", metavar="DIR")
     p.add_argument("--backend", choices=["local", "modal"], default="local")
     p.add_argument("--blender", metavar="PATH")
+    p.add_argument("--paid", action="store_true", help="allow spending money (Modal)")
+    p.add_argument("--budget", metavar="USD", help="maximum RenderBench estimate to spend")
+    p.add_argument("--confirm-budget", action="store_true", help="required for budgets above 25 USD")
+    p.add_argument("--yes", action="store_true", help="skip the prompt (the worst case is still shown)")
     p.set_defaults(func=cmd_scenes)
 
     p = sub.add_parser("bench", help="render sample frames and measure time, cost and quality")
