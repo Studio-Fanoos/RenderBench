@@ -61,11 +61,21 @@
           }
         },
         "sha256": {
-          "type": "string",
-          "pattern": "^[0-9a-f]{64}$"
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "size_bytes": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "header": {
@@ -117,8 +127,7 @@
             "type": "object",
             "required": [
               "config_id",
-              "engine",
-              "samples"
+              "engine"
             ],
             "properties": {
               "config_id": {
@@ -128,20 +137,33 @@
                 "const": "CYCLES"
               },
               "samples": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 1
               },
               "resolution": {
-                "type": "array",
-                "items": {
-                  "type": "integer",
-                  "minimum": 1
-                },
-                "minItems": 2,
-                "maxItems": 2
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               },
               "resolution_percentage": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 1,
                 "maximum": 100
               },
@@ -158,6 +180,12 @@
                 "enum": [
                   "candidate",
                   "reference"
+                ]
+              },
+              "gpu": {
+                "type": [
+                  "string",
+                  "null"
                 ]
               }
             }

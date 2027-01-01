@@ -1,14 +1,17 @@
-"""Redaction of secrets from anything RenderBench writes to disk or prints.
+"""Redaction of secrets and personal paths from anything RenderBench writes or prints.
 
-Every log line, event, manifest and report passes through :func:`redact_text` or
-:func:`redact_env` before it is persisted. The filter is deliberately broad: a false positive
-costs a few characters of log, a false negative can leak a credential.
+Every log line, event, manifest and report passes through a :class:`Redactor` before it is
+persisted. The filter is deliberately broad: a false positive costs a few characters of log,
+a false negative can leak a credential or a user name.
 """
 
 from __future__ import annotations
 
+import getpass
+import os
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 REDACTED = "[REDACTED]"
 
@@ -41,6 +44,7 @@ def _sub(match: re.Match[str]) -> str:
 
 
 def redact_text(text: str) -> str:
+    """Remove secrets (not paths) from ``text``."""
     for pattern in _PATTERNS:
         text = pattern.sub(_sub, text)
     return text
@@ -55,4 +59,48 @@ def redact_env(env: Mapping[str, str]) -> dict[str, str]:
     return {k: (REDACTED if is_sensitive_name(k) else redact_text(v)) for k, v in env.items()}
 
 
-__all__ = ["REDACTED", "is_sensitive_name", "redact_env", "redact_text"]
+def safe_child_env(env: Mapping[str, str] | None = None) -> dict[str, str]:
+    """Environment for child processes (Blender): sensitive variables are dropped entirely."""
+    return {k: v for k, v in (os.environ if env is None else env).items() if not is_sensitive_name(k)}
+
+
+def _variants(path: str) -> list[str]:
+    out = {path, path.replace("\\", "/"), path.replace("/", "\\")}
+    return sorted((p for p in out if p), key=len, reverse=True)
+
+
+class Redactor:
+    """Removes secrets, work directories, the home directory and the user name."""
+
+    def __init__(
+        self, work_dirs: Iterable[str | Path] = (), home: str | None = None, user: str | None = None
+    ):
+        self._paths: list[tuple[str, str]] = []
+        for d in work_dirs:
+            for form in {str(d), str(Path(d).resolve())}:
+                for v in _variants(form):
+                    self._paths.append((v, "<work>"))
+        home = str(Path.home()) if home is None else home
+        if home and home not in ("/", "\\"):
+            for v in _variants(home):
+                self._paths.append((v, "~"))
+        self._paths.sort(key=lambda pair: len(pair[0]), reverse=True)
+        if user is None:
+            try:
+                user = getpass.getuser()
+            except Exception:  # noqa: BLE001 - no user name available
+                user = ""
+        self._user = (
+            re.compile(rf"(?<![A-Za-z0-9]){re.escape(user)}(?![A-Za-z0-9])") if len(user) >= 3 else None
+        )
+
+    def __call__(self, text: str) -> str:
+        text = redact_text(text)
+        for old, new in self._paths:
+            text = text.replace(old, new)
+        if self._user is not None:
+            text = self._user.sub("<user>", text)
+        return text
+
+
+__all__ = ["REDACTED", "Redactor", "is_sensitive_name", "redact_env", "redact_text", "safe_child_env"]

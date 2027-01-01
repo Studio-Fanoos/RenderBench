@@ -1,8 +1,7 @@
 """Command-line interface.
 
-Phase 1 skeleton: every command from DESIGN.md section 4 is registered with its options.
-Working now: ``version``, ``schema``, ``inspect`` (header only), ``pricing show`` and the
-paid-run gate of ``bench``. The rest report that they are not implemented yet and exit 1.
+Every command from DESIGN.md section 4. Heavy imports happen inside the commands so that
+``renderbench --help`` stays fast and works without optional packages.
 """
 
 from __future__ import annotations
@@ -16,7 +15,7 @@ from pathlib import Path
 from renderbench import __version__
 from renderbench.blendfile import NotABlendFile, read_header
 from renderbench.budget import BudgetError, check_paid_gate
-from renderbench.frames import FrameSpecError, parse_frames
+from renderbench.frames import FrameSpecError
 from renderbench.models import SCHEMAS, json_schema
 from renderbench.pricing import PricingError, load_bundled
 
@@ -45,10 +44,9 @@ def cmd_schema(args: argparse.Namespace) -> int:
 
 
 def cmd_inspect(args: argparse.Namespace) -> int:
-    if args.deep:
-        print("renderbench inspect --deep: not implemented yet (needs Blender; phase 2)", file=sys.stderr)
-        return EXIT_ERROR
     path = Path(args.scene)
+    if args.deep:
+        return _inspect_deep(path, args)
     try:
         header = read_header(path)
     except FileNotFoundError:
@@ -77,6 +75,29 @@ def cmd_inspect(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _inspect_deep(path: Path, args: argparse.Namespace) -> int:
+    """Run the runner with zero frames: Blender opens the file (scripts off) and reports."""
+    from renderbench.backends.local import BlenderNotFound, resolve_blender
+    from renderbench.execute import execute_group
+
+    try:
+        header = read_header(path)
+        cmd = resolve_blender(args.blender)
+    except (FileNotFoundError, NotABlendFile, BlenderNotFound) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    spec = {"file_version": header.file_version, "allow_missing_assets": True, "tasks": []}
+    raw = execute_group({"input": {"path": str(path)}, "spec": spec, "timeout_s": 300}, cmd)
+    loaded = next((e for e in raw["events"] if e.get("event") == "loaded"), None)
+    errors = [e for e in raw["events"] if e.get("event") == "error"]
+    if errors or loaded is None:
+        msg = errors[0].get("message") if errors else "Blender did not report"
+        print(f"error: {msg}", file=sys.stderr)
+        return EXIT_CHECKS
+    print(json.dumps(loaded["probe"], indent=2))
+    return EXIT_OK
+
+
 def cmd_pricing(args: argparse.Namespace) -> int:
     if args.action == "check":
         print("renderbench pricing check: not implemented yet (phase 2)", file=sys.stderr)
@@ -97,10 +118,46 @@ def cmd_pricing(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _source(args: argparse.Namespace) -> tuple[Path | None, object, str | None]:
+    """Resolve the input: a .blend path (header read, never executed) or a built-in scene name."""
+    if args.scene:
+        from renderbench.scenes import SCENES
+
+        if args.scene not in SCENES:
+            raise ValueError(f"unknown built-in scene {args.scene!r}; known: {', '.join(SCENES)}")
+        return None, None, args.scene
+    path = Path(args.blend)
+    if not path.is_file():
+        raise FileNotFoundError(f"file not found: {path.name}")
+    return path, read_header(path), None
+
+
+def _payloads(plan, path: Path | None, header, builtin: str | None, args, task_timeout: float) -> list:
+    from renderbench.bench import group_timeout
+
+    jobs = []
+    for index, task_ids in enumerate(plan.groups):
+        cfg = plan.group_config(index)
+        src = {"builtin_scene": builtin} if builtin else {"path": str(path)}
+        spec = {
+            "file_version": getattr(header, "file_version", None),
+            "allow_version_mismatch": args.allow_version_mismatch,
+            "allow_missing_assets": args.allow_missing_assets,
+            "scene": args.scene_name,
+            "config": cfg.to_dict(),
+            "tasks": [{"task_id": t, "frame": plan.tasks[t].frame} for t in task_ids],
+        }
+        jobs.append(
+            (index, {"input": src, "spec": spec, "timeout_s": group_timeout(len(task_ids), task_timeout)})
+        )
+    return jobs
+
+
 def cmd_bench(args: argparse.Namespace) -> int:
+    from renderbench import bench
+    from renderbench.plan import PlanError, build_plan
+
     try:
-        if args.frames:
-            parse_frames(args.frames)
         gate = check_paid_gate(
             backend_is_paid=args.backend in PAID_BACKENDS,
             paid_flag=args.paid,
@@ -108,13 +165,68 @@ def cmd_bench(args: argparse.Namespace) -> int:
             confirm_budget=args.confirm_budget,
             dry_run=args.dry_run,
         )
-    except (FrameSpecError, BudgetError) as exc:
+        path, header, builtin = _source(args)
+        device = (args.device or ("gpu" if args.backend == "modal" else "cpu")).upper()
+        gpus = (
+            [g.strip() for g in args.gpu.split(",")]
+            if args.gpu
+            else (["L4"] if args.backend == "modal" else [None])
+        )
+        plan = build_plan(
+            frames=args.frames,
+            sample_frames=args.sample_frames,
+            seed=args.seed,
+            preset=args.preset,
+            samples=args.samples,
+            resolution=args.resolution,
+            resolution_percentage=args.resolution_percentage,
+            device=device,
+            gpus=gpus,
+            repeat=args.repeat,
+            reference_samples=args.reference_samples,
+            frames_per_container=args.frames_per_container,
+        )
+    except (FrameSpecError, BudgetError, PlanError, ValueError, FileNotFoundError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_REFUSED
+    except NotABlendFile as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_CHECKS
     if not gate.allowed:
         print(f"refused: {gate.reason}", file=sys.stderr)
         return EXIT_REFUSED
-    return _not_implemented(args)
+    if args.backend == "modal":
+        return _not_implemented(args)
+
+    task_timeout = args.timeout or 600.0
+    run_id = bench.new_run_id()
+    run_dir = Path(args.out) / run_id
+    source = bench.source_info(path, header, builtin, args.scene_name)
+    limits = {
+        "paid": False,
+        "budget_usd": None,
+        "max_parallel": 1,
+        "task_timeout_s": task_timeout,
+        "retries": 0,
+    }
+    manifest = bench.build_manifest(run_id, plan, source, {"name": "local"}, limits, None, [])
+    bench.print_plan(plan, manifest, None, [])
+    if args.dry_run:
+        print("dry run: nothing was rendered")
+        return EXIT_OK
+    from renderbench.backends.local import BlenderNotFound, LocalBackend, resolve_blender
+
+    try:
+        backend = LocalBackend(resolve_blender(args.blender))
+    except BlenderNotFound as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    payloads = _payloads(plan, path, header, builtin, args, task_timeout)
+    result, code = bench.run(
+        plan, manifest, backend, payloads, run_dir, path, min_ssim=args.min_ssim, min_psnr=args.min_psnr
+    )
+    bench.print_summary(result, run_dir)
+    return code
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -135,8 +247,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("inspect", help="show what a .blend contains (header only unless --deep)")
     p.add_argument("scene", metavar="SCENE.blend")
-    p.add_argument("--deep", action="store_true", help="run the probe inside Blender (scripts stay disabled)")
-    p.add_argument("--backend", choices=["local", "modal"], default="local")
+    p.add_argument(
+        "--deep", action="store_true", help="let Blender open the file (scripts stay disabled) and report"
+    )
+    p.add_argument("--blender", metavar="PATH")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_inspect)
 
@@ -155,6 +269,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--frames", metavar="SPEC", help="e.g. 1,120,240 or 1-450")
     p.add_argument("--sample-frames", type=int, metavar="N", help="stratified sample of N frames")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--frames-per-container", type=int, metavar="K")
+    p.add_argument("--scene-name", metavar="NAME", help="scene inside the .blend (default: the active scene)")
+    p.add_argument("--min-ssim", type=float, default=0.98)
+    p.add_argument("--min-psnr", type=float, default=38.0)
     p.add_argument("--preset")
     p.add_argument("--samples", metavar="LIST", help="e.g. 16,32,48")
     p.add_argument("--resolution", metavar="WxH")

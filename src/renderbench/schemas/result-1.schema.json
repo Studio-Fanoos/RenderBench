@@ -8,9 +8,11 @@
     "schema_version",
     "run_id",
     "status",
+    "groups",
     "tasks",
     "checks",
-    "cost_total"
+    "cost_total",
+    "warnings"
   ],
   "properties": {
     "schema": {
@@ -49,7 +51,7 @@
           "config_id",
           "frame",
           "repeat",
-          "cold",
+          "status",
           "timings_s",
           "output",
           "cost"
@@ -79,10 +81,7 @@
           "timings_s": {
             "type": "object",
             "additionalProperties": {
-              "type": [
-                "number",
-                "null"
-              ],
+              "type": "number",
               "minimum": 0
             }
           },
@@ -180,6 +179,13 @@
                 }
               }
             }
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "failed",
+              "not_run"
+            ]
           }
         }
       }
@@ -259,7 +265,152 @@
           "config_id",
           "reference",
           "frames"
-        ]
+        ],
+        "properties": {
+          "psnr_db": {
+            "type": "object",
+            "properties": {
+              "mean": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "const": "inf"
+                  }
+                ]
+              },
+              "min": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "const": "inf"
+                  }
+                ]
+              }
+            }
+          },
+          "repeat_noise_psnr_db": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "const": "inf"
+              }
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "group",
+          "config_id",
+          "tasks",
+          "timings_s",
+          "cost"
+        ],
+        "properties": {
+          "group": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "config_id": {
+            "type": "string"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "cold": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timings_s": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "cost": {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "billed",
+                  "allocated",
+                  "estimated",
+                  "user_supplied",
+                  "none"
+                ]
+              },
+              "amount_usd": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\d+(\\.\\d+)?$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "billable_s": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "basis": {
+                "type": "object"
+              },
+              "includes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "excludes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
       }
     }
   }

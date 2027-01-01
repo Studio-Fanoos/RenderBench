@@ -392,7 +392,10 @@ src/renderbench/
   models.py           manifest/result/estimate dataclasses, (de)serialisation, schema version checks
   schemas/            JSON Schema files (manifest, result, estimate)
   config.py           presets, job file, flag merging
-  plan.py             tasks, container groups
+  plan.py             configs, tasks, container groups
+  execute.py          runs one group: writes tasks.json, starts Blender, parses events (used locally and inside the Modal container)
+  gpumon.py           nvidia-smi sampler (absent on CPU and macOS)
+  bench.py            turns raw group outcomes into the run directory, result document and warnings
   pricing.py          tariff tables
   data/pricing/       modal-2027-01-01.toml
   budget.py           preflight worst case, ledger
@@ -401,7 +404,7 @@ src/renderbench/
   redact.py           secret redaction
   report/             json, csv, markdown, html writers
   backends/           base.py, local.py, modal_backend.py (imports modal lazily)
-  blender_side/       runner.py, probe.py          (GPL-3.0-or-later, imports bpy)
+  blender_side/       runner.py, with the probe    (GPL-3.0-or-later, imports bpy)
   scenes/             one script per built-in scene  (GPL-3.0-or-later, imports bpy)
 tests/
   unit/  integration/  fakes/fake_blender.py  e2e/
