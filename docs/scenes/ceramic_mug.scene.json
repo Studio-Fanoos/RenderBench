@@ -1,0 +1,26 @@
+{
+  "scene": "ceramic_mug",
+  "description": "Glossy ceramic mug on a turntable (diffuse and glossy).",
+  "script_sha256": "4c75bab159014556e7b14dbca8963e7dfb7a513e5f92260f4f626dc1124db0dd",
+  "blender_version": "5.3.1",
+  "seed": 7,
+  "objects": 9,
+  "materials": 2,
+  "frame_start": 1,
+  "frame_end": 450,
+  "fps": 30,
+  "turntable_deg_at_halfway": 180.0,
+  "render": {
+    "engine": "CYCLES",
+    "samples": 48,
+    "resolution": [
+      1080,
+      1920
+    ],
+    "denoiser": "OPENIMAGEDENOISE"
+  },
+  "blend_sha256": "2055f4e5522aa0e017256ab8960e9fef5667aac975f7f86d4aa4f41d01b170f3",
+  "blend_size_bytes": 707932,
+  "license": "CC0-1.0",
+  "note": "the script hash and statistics identify the scene; .blend bytes can differ between builds"
+}

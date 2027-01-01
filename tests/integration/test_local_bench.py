@@ -1,10 +1,13 @@
 """End to end: CLI -> plan -> local backend -> fake Blender -> result files."""
 
 import json
+import sys
+import time
 import uuid
 from pathlib import Path
 
 import jsonschema
+import pytest
 
 from renderbench.cli import main
 from renderbench.models import json_schema
@@ -251,3 +254,17 @@ def test_modal_scene_build_offline(tmp_path, fake_blender, monkeypatch):
     assert main(["scenes", "build", "ceramic_mug", "--backend", "modal", "--out", str(out)]) == 0
     assert FakeGateway.last.scene_build and FakeGateway.last.exited
     assert (out / "ceramic_mug.scene.json").is_file()
+
+
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux"), reason="reads /proc (Linux, as in Modal containers)"
+)
+def test_memory_guard_stops_the_process_before_the_container_limit(tmp_path):
+    from renderbench.execute import parse_events, run_process
+
+    hog = [sys.executable, "-c", "import time; b = b'x' * (300 * 2**20); time.sleep(60)"]
+    t = time.monotonic()
+    code, timed_out, lines, _ = run_process(hog, tmp_path, 30, memory_limit_mib=100)
+    assert time.monotonic() - t < 20 and not timed_out and code != 0
+    errors = [e for e in parse_events(lines) if e.get("event") == "error"]
+    assert errors and errors[0]["code"] == "memory_limit"

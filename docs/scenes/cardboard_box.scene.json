@@ -1,0 +1,26 @@
+{
+  "scene": "cardboard_box",
+  "description": "Shipping box with procedural cardboard texture and tape.",
+  "script_sha256": "4c75bab159014556e7b14dbca8963e7dfb7a513e5f92260f4f626dc1124db0dd",
+  "blender_version": "5.3.1",
+  "seed": 7,
+  "objects": 9,
+  "materials": 3,
+  "frame_start": 1,
+  "frame_end": 450,
+  "fps": 30,
+  "turntable_deg_at_halfway": 180.0,
+  "render": {
+    "engine": "CYCLES",
+    "samples": 48,
+    "resolution": [
+      1080,
+      1920
+    ],
+    "denoiser": "OPENIMAGEDENOISE"
+  },
+  "blend_sha256": "70c6848abe388621a8a1c5b961b4127de13077ddad072274a5fd78ec3e995455",
+  "blend_size_bytes": 648359,
+  "license": "CC0-1.0",
+  "note": "the script hash and statistics identify the scene; .blend bytes can differ between builds"
+}

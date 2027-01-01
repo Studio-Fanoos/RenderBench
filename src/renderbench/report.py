@@ -21,7 +21,7 @@ from renderbench.quality import diff_heatmap, load_rgba, psnr, ssim
 
 GUARANTEE = (
     "The budget bounds RenderBench's own worst-case estimate (tariff table, resources with "
-    "limit = request, no region or non-preemptible surcharge), not the invoice."
+    "limit = request, no region or non-preemptible surcharge, one attempt per group), not the invoice."
 )
 IMAGE_BUILD = "image build: not in the budget (Modal does not document whether builds are billed)"
 

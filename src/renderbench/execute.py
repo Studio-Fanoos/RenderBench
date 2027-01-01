@@ -40,10 +40,27 @@ def scene_script_path(name: str) -> Path:
     return Path(str(resources.files("renderbench") / "scenes" / "build.py"))
 
 
+def _rss_mib(pid: int) -> float:
+    """Resident memory of ``pid`` on Linux; 0 where /proc is not available."""
+    try:
+        status = Path(f"/proc/{pid}/status").read_text(encoding="ascii", errors="replace")
+    except OSError:
+        return 0.0
+    for line in status.splitlines():
+        if line.startswith("VmRSS:"):
+            return int(line.split()[1]) / 1024
+    return 0.0
+
+
 def run_process(
-    cmd: list[str], cwd: Path, timeout_s: float
+    cmd: list[str], cwd: Path, timeout_s: float, memory_limit_mib: float | None = None
 ) -> tuple[int | None, bool, list[str], float | None]:
-    """Run ``cmd``; return (exit code, timed out, output lines, seconds until the first RB event)."""
+    """Run ``cmd``; return (exit code, timed out, output lines, seconds until the first RB event).
+
+    With ``memory_limit_mib`` (Linux), the process is stopped before it reaches the container's
+    memory limit and a ``memory_limit`` error event is added: Modal retries an input whose
+    container was killed for memory, even with ``retries=0`` (DESIGN.md section 18).
+    """
     popen_kw: dict = {}
     if os.name == "posix":
         popen_kw["start_new_session"] = True
@@ -74,14 +91,25 @@ def run_process(
 
     thread = threading.Thread(target=reader, daemon=True)
     thread.start()
-    timed_out = False
-    try:
-        proc.wait(timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        kill_tree(proc)
-        proc.wait()
+    timed_out = over_memory = False
+    while True:
+        try:
+            proc.wait(timeout=0.5)
+            break
+        except subprocess.TimeoutExpired:
+            pass
+        timed_out = time.monotonic() - t0 >= timeout_s
+        over_memory = bool(memory_limit_mib) and _rss_mib(proc.pid) > memory_limit_mib
+        if timed_out or over_memory:
+            kill_tree(proc)
+            proc.wait()
+            break
     thread.join(timeout=10)
+    if over_memory:
+        message = f"Blender used more than {memory_limit_mib:.0f} MiB and was stopped"
+        lines.append(
+            RUNNER_EVENT_PREFIX + json.dumps({"event": "error", "code": "memory_limit", "message": message})
+        )
     return proc.returncode, timed_out, lines, first_event[0]
 
 
@@ -158,7 +186,9 @@ def build_scene(name: str, blender_cmd: list[str]) -> dict:
         shutil.rmtree(work, ignore_errors=True)
 
 
-def execute_group(payload: dict, blender_cmd: list[str], workdir: Path | None = None) -> dict:
+def execute_group(
+    payload: dict, blender_cmd: list[str], workdir: Path | None = None, memory_limit_mib: float | None = None
+) -> dict:
     """Execute one group. ``payload`` keys: input, spec, timeout_s. Returns plain data."""
     body_t0 = time.monotonic()
     work = Path(tempfile.mkdtemp(prefix="rb-")) if workdir is None else workdir
@@ -197,7 +227,9 @@ def execute_group(payload: dict, blender_cmd: list[str], workdir: Path | None = 
             "tasks.json",
         ]
         with GpuSampler() as gpu:
-            code, timed_out, lines, first_event_s = run_process(cmd, work, float(payload["timeout_s"]))
+            code, timed_out, lines, first_event_s = run_process(
+                cmd, work, float(payload["timeout_s"]), memory_limit_mib
+            )
         lines = [redact(x) for x in lines]
         events = parse_events(lines)
         files = {}

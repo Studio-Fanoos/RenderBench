@@ -8,21 +8,23 @@ Notes for coding agents and contributors working on RenderBench.
 - Never start Blender on the maintainer's development Mac. Tests that need Blender are marked
   `blender` and run in CI; paid Modal tests are marked `modal_paid` and are manual and opt-in.
 - Never read, print or copy Modal credential files or token environment variables.
-- Files that import `bpy` live only in `src/renderbench/blender_side/` and `src/renderbench/scenes/`
-  and carry a GPL-3.0-or-later SPDX header (enforced by `tests/unit/test_licensing.py`).
+- Files that import `bpy` live only in `src/renderbench/blender_side/`, `src/renderbench/scenes/`
+  and `tests/e2e/make_tricky_blend.py`, and carry a GPL-3.0-or-later SPDX header (enforced by
+  `tests/unit/test_licensing.py` for the package).
+- Only `backends/modal_backend.py` (`ModalGateway`) imports `modal`. Tests replace it with
+  `tests/fakes/fake_modal.py`; an autouse fixture in `tests/conftest.py` fails any real Modal call.
 - Tariff tables are never edited after publication; a price change is a new dated file.
 - Run `uv run pytest` and `uv run ruff check . && uv run ruff format --check .` before committing.
 
-## Status (2027-01-01)
+## Status (2027-01-01, phase 2)
 
-Done (phase 1):
-- `docs/DESIGN.md` complete (schema version 1.0).
-- Skeleton: CLI with all commands registered; working: `inspect` (header only), `pricing show`,
-  `schema`, paid-run gate. Header reader, frame sampling, tariff table, redaction, JSON Schemas.
-- 89 unit tests pass on Python 3.12.
+Done:
+- Phase 1: design and skeleton. Phase 2 steps 1 to 5: runner contract with a fake Blender, local
+  backend, budget preflight and ledger, estimate, quality metrics, reports, compare, reconcile,
+  doctor, Modal adapter tested against a fake Modal, three built-in scenes, CI (Linux, macOS,
+  Windows without Blender; Linux with real Blender 5.3.1 on CPU).
+- Step 6 (real Modal runs): see DESIGN.md section 18 for every run, its cost and the verified items.
 
-Open (phase 2, after project-lead approval):
-- Open decisions in DESIGN.md section 17 (Modal image strategy, licence split, name, thresholds).
-- Runner and probe inside Blender, local backend with fake Blender, Modal backend, budget
-  preflight and ledger, estimate, quality metrics, reports, reconcile, built-in scenes.
-- Items marked **(verify)** in DESIGN.md need a real render before they go into user docs.
+Open:
+- Nothing is published: private repo, no release, no PyPI.
+- Scene manifests are built by CI (artifact `scene-manifests`) and not yet committed.

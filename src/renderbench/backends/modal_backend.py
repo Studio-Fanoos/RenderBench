@@ -32,6 +32,8 @@ DEFAULT_BLENDER = "5.3.1"
 BLENDER_PATH = "/opt/blender/blender"
 CPU_CORES = 4.0  # request = limit, so the billed amount is known in advance
 MEMORY_MIB = 8192
+# Blender is stopped above this, so the container is never killed for memory (Modal would retry).
+MEMORY_GUARD_MIB = MEMORY_MIB * 0.85
 STARTUP_TIMEOUT_S = 120.0
 SCALEDOWN_S = 2.0  # documented minimum
 TRANSFER_MARGIN_S = 20.0
@@ -165,7 +167,7 @@ class ModalGateway:
             def render(payload: dict) -> dict:
                 from renderbench.execute import execute_group
 
-                return execute_group(payload, [BLENDER_PATH])
+                return execute_group(payload, [BLENDER_PATH], memory_limit_mib=MEMORY_GUARD_MIB)
 
             name = f"render_{(gpu or 'cpu').lower().replace('-', '_')}"
             self._fns[gpu] = app.function(name=name, gpu=gpu, timeout=math.ceil(timeout), **common)(render)

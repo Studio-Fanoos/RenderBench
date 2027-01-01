@@ -54,3 +54,19 @@ def test_scene_list_matches_the_generator():
         if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SCENES"
     )
     assert sorted(k.value for k in generator.keys) == sorted(SCENES)
+
+
+def test_committed_scene_manifests_match_the_generator():
+    """docs/scenes holds the manifests built by CI with real Blender; rebuild them when build.py changes."""
+    import hashlib
+    import json
+
+    from renderbench.execute import scene_script_path
+    from renderbench.scenes import SCENES
+
+    script = hashlib.sha256(scene_script_path("ceramic_mug").read_bytes()).hexdigest()
+    docs = PKG.parents[1] / "docs" / "scenes"
+    for name in SCENES:
+        doc = json.loads((docs / f"{name}.scene.json").read_text(encoding="utf-8"))
+        assert doc["script_sha256"] == script, f"{name}: rebuild the manifests (CI artifact scene-manifests)"
+        assert doc["blender_version"] == "5.3.1" and doc["frame_end"] == 450

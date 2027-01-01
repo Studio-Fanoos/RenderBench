@@ -187,6 +187,7 @@ def test_gateway_maps_the_run_onto_restricted_functions(monkeypatch):
         assert f["scaledown_window"] == 2 and f["startup_timeout"] == 120 and f["max_containers"] == 3
     assert fns["render_l4"]["gpu"] == "L4" and fns["render_l4"]["timeout"] == 432
     assert fns["build_scene"].get("gpu") is None
+    assert "MEMORY_GUARD_MIB" in fns["render_t4"]["code_names"] and mb.MEMORY_GUARD_MIB < mb.MEMORY_MIB
     steps = " ".join(str(s) for s in rec["image_steps"])
     assert "sha256sum -c" in steps and mb.PINNED_BLENDER["5.3.1"][1] in steps
     assert (

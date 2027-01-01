@@ -131,7 +131,7 @@ def fake_sdk():
 
         def function(self, **kwargs):
             def deco(fn):
-                record["functions"].append(kwargs)
+                record["functions"].append({**kwargs, "code_names": fn.__code__.co_names})
                 return _Fn(fn, kwargs)
 
             return deco
