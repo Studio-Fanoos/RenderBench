@@ -10,6 +10,7 @@ for how it maps a run onto Modal (function options, image, app name and tags) wi
 from __future__ import annotations
 
 import datetime as dt
+import inspect
 import types
 
 from renderbench.execute import build_scene, execute_group
@@ -78,8 +79,11 @@ class FakeGateway:
         samples = payload["spec"]["config"]["samples"]
         if samples in self.fail:
             raise self.fail[samples]
-        out = execute_group(payload, self.blender_cmd)
+        from renderbench.backends.modal_backend import OUTPUT_LIMIT_BYTES, limit_output
+
+        out = limit_output(execute_group(payload, self.blender_cmd))  # as the render function does
         assert_plain(out, "outcome")
+        assert sum(len(b) for b in out["files"].values()) <= OUTPUT_LIMIT_BYTES
         return out
 
     def build_scene(self, name):
@@ -131,7 +135,15 @@ def fake_sdk():
 
         def function(self, **kwargs):
             def deco(fn):
-                record["functions"].append({**kwargs, "code_names": fn.__code__.co_names})
+                if inspect.isgeneratorfunction(fn) and kwargs.get("allow_pickle") is False:  # as SDK 1.7
+                    raise ValueError("Generator functions don't support allow_pickle=False.")
+                record["functions"].append(
+                    {
+                        **kwargs,
+                        "code_names": fn.__code__.co_names,
+                        "generator": inspect.isgeneratorfunction(fn),
+                    }
+                )
                 return _Fn(fn, kwargs)
 
             return deco

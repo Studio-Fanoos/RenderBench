@@ -183,6 +183,7 @@ def test_gateway_maps_the_run_onto_restricted_functions(monkeypatch):
     for f in fns.values():
         assert f["restrict_modal_access"] and f["block_network"] and f["single_use_containers"]
         assert f["allow_pickle"] is False and f["serialized"] is True and f["retries"] == 0
+        assert not f["generator"]
         assert f["cpu"] == (mb.CPU_CORES, mb.CPU_CORES) and f["memory"] == (mb.MEMORY_MIB, mb.MEMORY_MIB)
         assert f["scaledown_window"] == 2 and f["startup_timeout"] == 120 and f["max_containers"] == 3
     assert fns["render_l4"]["gpu"] == "L4" and fns["render_l4"]["timeout"] == 432
@@ -261,3 +262,26 @@ def test_ledger_stop_raises_after_in_flight_groups_finish(fake_blender, make_ble
         for item in backend.run_groups([(0, job), (1, job)], ledger):
             seen.append(item[0])
     assert seen == [0]
+
+
+def test_frames_beyond_the_inline_limit_are_withheld_not_failed(
+    tmp_path, fake_gateway, make_blend, monkeypatch
+):
+    monkeypatch.setattr(mb, "OUTPUT_LIMIT_BYTES", 1)  # nothing fits: every frame is withheld
+    args = ("--samples", "4", "--reference-samples", "64", "--paid", "--budget", "0.50", "--yes")
+    code, _, _, result = _bench(tmp_path, make_blend(render_s=0.01), *args)
+    assert code == 0, result["warnings"]
+    jsonschema.validate(result, json_schema("result"))
+    tasks = result["tasks"]
+    assert all(t["status"] == "ok" and t["output"]["file"] is None for t in tasks)
+    assert all(len(t["output"]["sha256"]) == 64 and t["output"]["checks"]["returned"] is False for t in tasks)
+    assert any("not returned" in w for w in result["warnings"])
+    assert all(q["frames"] == 0 for q in result["quality"])
+
+
+def test_limit_output_keeps_frames_in_order_until_the_limit(monkeypatch):
+    monkeypatch.setattr(mb, "OUTPUT_LIMIT_BYTES", 10)
+    files = {"0": b"123456", "1": b"12345", "2": b"1"}
+    out = mb.limit_output({"log": "x" * (mb.LOG_LIMIT_CHARS + 5), "files": files})
+    assert out["files"] == {"0": b"123456", "2": b"1"} and set(out["withheld"]) == {"1"}
+    assert out["withheld"]["1"]["size_bytes"] == 5 and out["log"].startswith("[log truncated")

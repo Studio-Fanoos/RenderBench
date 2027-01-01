@@ -170,6 +170,7 @@ def assemble(
     runtime_version, missing, probe_seen = None, [], None
     python_drivers = autorun = 0
     failed = False
+    n_withheld = 0
     (run_dir / "logs").mkdir(parents=True, exist_ok=True)
     with (run_dir / "events.jsonl").open("w", encoding="utf-8") as ev_out:
         for index, raw, roundtrip in sorted(group_runs, key=lambda g: g[0]):
@@ -231,7 +232,12 @@ def assemble(
                 task = plan.tasks[tid]
                 ev = done.get(tid)
                 data = raw.get("files", {}).get(str(tid))
-                checks = check_output(data, size)
+                withheld = (raw.get("withheld") or {}).get(str(tid)) if not data else None
+                if withheld:  # rendered, but not returned: Modal's inline limit (DESIGN.md section 7.3)
+                    checks = {"ok": True, "returned": False, "size_bytes": withheld["size_bytes"]}
+                    n_withheld += 1
+                else:
+                    checks = check_output(data, size)
                 rel = None
                 if data:
                     rel = Path("frames") / task.config_id / f"f{task.frame:05d}_r{task.repeat}.png"
@@ -256,7 +262,9 @@ def assemble(
                     "gpu": raw.get("gpu") or {"source": "unavailable"},
                     "output": {
                         "file": rel.as_posix() if rel else None,
-                        "sha256": hashlib.sha256(data).hexdigest() if data else None,
+                        "sha256": hashlib.sha256(data).hexdigest()
+                        if data
+                        else (withheld or {}).get("sha256"),
                         "checks": checks,
                     },
                     "warnings": [] if ok else [error or checks.get("reason") or "no output"],
@@ -310,6 +318,12 @@ def assemble(
     if not source_unchanged:
         failed = True
         warnings.append("source_changed: the source .blend changed during the run")
+    if n_withheld:
+        warnings.append(
+            f"output_limit: {n_withheld} frame(s) rendered but not returned; a container group's result must "
+            "stay below Modal's 2 MiB inline limit. Timings are complete; quality uses returned frames only. "
+            "Use fewer frames per container or a lower resolution to get every frame."
+        )
     total = _total_cost(groups)
     result = {
         "schema": "renderbench/result",
@@ -360,7 +374,11 @@ def quality_summary(
 ) -> list[dict]:
     refs = [c for c in plan.configs if c.role == "reference"]
     out = []
-    by_key = {(t["config_id"], t["frame"], t["repeat"]): t for t in tasks if t["status"] == "ok"}
+    by_key = {
+        (t["config_id"], t["frame"], t["repeat"]): t
+        for t in tasks
+        if t["status"] == "ok" and t["output"]["file"]
+    }
 
     def img(cfg_id, frame, rep):
         t = by_key.get((cfg_id, frame, rep))

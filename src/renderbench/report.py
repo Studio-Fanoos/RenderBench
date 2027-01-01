@@ -174,7 +174,7 @@ def heatmaps(result: dict, run_dir: Path) -> list[tuple[str, str, int, bytes]]:
     files = {
         (t["config_id"], t["frame"]): t["output"]["file"]
         for t in result["tasks"]
-        if t["status"] == "ok" and t["repeat"] == 1
+        if t["status"] == "ok" and t["repeat"] == 1 and t["output"]["file"]
     }
     out = []
     for q in result.get("quality", []):
@@ -302,7 +302,7 @@ def _frames_of(result: dict, run_dir: Path, config_id: str) -> dict[int, Path]:
     return {
         t["frame"]: run_dir / t["output"]["file"]
         for t in result["tasks"]
-        if t["config_id"] == config_id and t["status"] == "ok" and t["repeat"] == 1
+        if t["config_id"] == config_id and t["status"] == "ok" and t["repeat"] == 1 and t["output"]["file"]
     }
 
 

@@ -8,6 +8,7 @@ reads Modal credential files or token values itself; the SDK does its own authen
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import math
 import os
 import sys
@@ -32,6 +33,12 @@ DEFAULT_BLENDER = "5.3.1"
 BLENDER_PATH = "/opt/blender/blender"
 CPU_CORES = 4.0  # request = limit, so the billed amount is known in advance
 MEMORY_MIB = 8192
+# A group's result must stay below Modal's 2 MiB inline limit: a larger result needs a blob upload,
+# which restrict_modal_access forbids (AuthError 401 in phase 2; DESIGN.md section 18). Generators
+# would stream it, but Modal refuses generators with allow_pickle=False. Frames beyond the limit are
+# withheld: their timing, size and hash come back, their pixels do not.
+OUTPUT_LIMIT_BYTES = 2 * 1024 * 1024 - 256 * 1024  # room for events and the log
+LOG_LIMIT_CHARS = 64 * 1024
 # Blender is stopped above this, so the container is never killed for memory (Modal would retry).
 MEMORY_GUARD_MIB = MEMORY_MIB * 0.85
 STARTUP_TIMEOUT_S = 120.0
@@ -103,6 +110,24 @@ def cost_function(table):
     return cost
 
 
+def limit_output(outcome: dict) -> dict:
+    """Keep a group's result below the inline limit (runs in the container)."""
+    log = outcome.get("log") or ""
+    if len(log) > LOG_LIMIT_CHARS:
+        outcome["log"] = "[log truncated to its last 64 KiB]\n" + log[-LOG_LIMIT_CHARS:]
+    kept: dict[str, bytes] = {}
+    withheld: dict[str, dict] = {}
+    used = 0
+    for name, data in (outcome.get("files") or {}).items():
+        if used + len(data) <= OUTPUT_LIMIT_BYTES:
+            kept[name] = data
+            used += len(data)
+        else:
+            withheld[name] = {"sha256": hashlib.sha256(data).hexdigest(), "size_bytes": len(data)}
+    outcome["files"], outcome["withheld"] = kept, withheld
+    return outcome
+
+
 class ModalGateway:
     """Thin wrapper around the Modal SDK. Functions are restricted; inputs and outputs are plain data."""
 
@@ -154,20 +179,21 @@ class ModalGateway:
             "cpu": (CPU_CORES, CPU_CORES),
             "memory": (MEMORY_MIB, MEMORY_MIB),
             "startup_timeout": int(STARTUP_TIMEOUT_S),
-            "retries": 0,
             "max_containers": self.max_containers,
             "scaledown_window": int(SCALEDOWN_S),
             "block_network": True,
             "restrict_modal_access": True,
             "allow_pickle": False,
+            "retries": 0,
             "single_use_containers": True,
         }
         for gpu, timeout in self.timeouts.items():
 
             def render(payload: dict) -> dict:
+                from renderbench.backends.modal_backend import limit_output
                 from renderbench.execute import execute_group
 
-                return execute_group(payload, [BLENDER_PATH], memory_limit_mib=MEMORY_GUARD_MIB)
+                return limit_output(execute_group(payload, [BLENDER_PATH], memory_limit_mib=MEMORY_GUARD_MIB))
 
             name = f"render_{(gpu or 'cpu').lower().replace('-', '_')}"
             self._fns[gpu] = app.function(name=name, gpu=gpu, timeout=math.ceil(timeout), **common)(render)
