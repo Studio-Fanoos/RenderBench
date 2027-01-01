@@ -204,6 +204,12 @@
     },
     "inputs": {
       "type": "object"
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   }
 }

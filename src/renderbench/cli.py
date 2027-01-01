@@ -210,18 +210,32 @@ def cmd_scenes(args: argparse.Namespace) -> int:
     return code
 
 
-def _rate_for(manifest: dict, config_id: str):
-    """Per-second price of one container for a config of a run, and its scale-down window."""
+def _cost_inputs(manifest: dict, result: dict, config_id: str):
+    """(rate per second, billed start range, this run's billed container seconds) for a config.
+
+    The billed container seconds come from a reconciled bill's GPU share, when the run used
+    one GPU type and the bill lists it; otherwise None.
+    """
     pricing = manifest.get("pricing")
     if not pricing:
-        return None, 0.0
+        return None, None, None
     from decimal import Decimal
+
+    from renderbench.backends.modal_backend import BILLED_START_S
 
     cfg = next(c for c in manifest["plan"]["configs"] if c["config_id"] == config_id)
     b = manifest["backend"]
     table = load_bundled(pricing["table_id"], provider=b["name"])
     rate = table.per_second(cfg.get("gpu"), Decimal(str(b["cpu_cores"])), Decimal(str(b["memory_gib"])))
-    return rate, float(b.get("scaledown_s", 0.0))
+    billed_s = None
+    total = result.get("cost_total") or {}
+    gpus = {c.get("gpu") for c in manifest["plan"]["configs"]}
+    if total.get("kind") == "billed" and len(gpus) == 1:
+        gpu = gpus.pop()
+        share = (total.get("by_resource") or {}).get(gpu or "")
+        if share is not None:
+            billed_s = float(Decimal(share) / table.gpu_rate(gpu))
+    return rate, BILLED_START_S, billed_s
 
 
 def cmd_estimate(args: argparse.Namespace) -> int:
@@ -247,8 +261,8 @@ def cmd_estimate(args: argparse.Namespace) -> int:
         else:
             raise ValueError(f"this run has several configs; pass --config (one of {', '.join(ids)})")
         k = args.frames_per_container or math.ceil(n / args.parallel)
-        rate, scaledown = _rate_for(manifest, cid)
-        doc = estimate(result, manifest, cid, n, k, args.parallel, rate, scaledown)
+        rate, start, billed_s = _cost_inputs(manifest, result, cid)
+        doc = estimate(result, manifest, cid, n, k, args.parallel, rate, start, billed_s)
     except (OSError, ValueError, FrameSpecError, EstimateError, SchemaVersionError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return EXIT_ERROR
@@ -317,12 +331,12 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
         return EXIT_OK
     from renderbench.backends.modal_backend import billed_cost
 
-    amount, note = billed_cost(manifest, result)
+    amount, note, by_resource = billed_cost(manifest, result)
     if amount is None:
-        print(f"billed cost not available: {note}; cost stays estimated")
+        print(f"billed cost not available: {note}; cost stays {result['cost_total']['kind']}")
         return EXIT_OK
-    est = result["cost_total"].get("amount_usd")
-    bench.apply_billed(result, Decimal(amount), note)
+    est = result["cost_total"].get("estimated_usd") or result["cost_total"].get("amount_usd")
+    bench.apply_billed(result, Decimal(amount), note, by_resource)
     bench.write_json(run_dir / "result.json", result)
     bench.write_reports(run_dir)
     print(f"billed: {amount} USD (estimated was {est} USD); {note}")

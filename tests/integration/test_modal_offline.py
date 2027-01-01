@@ -46,7 +46,7 @@ def test_dry_run_shows_worst_case_and_submits_nothing(tmp_path, fake_gateway, ma
     out = capsys.readouterr().out
     assert code == 0 and run_dir is None and FakeGateway.last is None
     assert "worst case (RenderBench estimate):" in out
-    assert "image build: not in the budget" in out and "not the invoice" in out
+    assert "reserves a fixed 0.02 USD" in out and "not the invoice" in out
     assert "product.blend" in out  # the upload list
 
 
@@ -205,8 +205,12 @@ def test_billed_cost_from_tagged_rows(monkeypatch):
     result = {"finished_at": "2027-01-01T10:50:00Z"}
     early = mb.billed_cost(manifest, result, now=dt.datetime(2027, 1, 1, 10, 55, tzinfo=dt.UTC))
     assert early[0] is None and "after 2027-01-01 11:00 UTC" in early[1]
-    amount, note = mb.billed_cost(manifest, result, now=dt.datetime(2027, 1, 1, 11, 5, tzinfo=dt.UTC))
+    FakeGateway.rows[0]["by_resource"] = {"T4": "0.0100", "CPU": "0.0023"}
+    amount, note, by_resource = mb.billed_cost(
+        manifest, result, now=dt.datetime(2027, 1, 1, 11, 5, tzinfo=dt.UTC)
+    )
     assert amount == "0.0123" and "before credits" in note
+    assert by_resource == {"CPU": "0.0023", "T4": "0.0100"}
     FakeGateway.rows = []
     assert mb.billed_cost(manifest, result, now=dt.datetime(2027, 1, 1, 12, tzinfo=dt.UTC))[0] is None
 
@@ -218,10 +222,10 @@ def test_billing_report_errors_are_reported_not_raised(monkeypatch):
             raise PermissionError("billing reports need a Team plan")
 
     monkeypatch.setattr(mb, "GATEWAY", NoReports)
-    amount, note = mb.billed_cost(
+    amount, note, by_resource = mb.billed_cost(
         {"run_id": "r", "created_at": "2027-01-01T10:00:00Z"}, {}, now=dt.datetime(2027, 1, 2, tzinfo=dt.UTC)
     )
-    assert amount is None and "Team plan" in note
+    assert amount is None and "Team plan" in note and by_resource is None
 
 
 def test_apply_billed_allocates_over_groups_and_tasks():
@@ -236,10 +240,14 @@ def test_apply_billed_allocates_over_groups_and_tasks():
         ],
         "cost_total": {"kind": "estimated", "amount_usd": "0.0400"},
     }
-    bench.apply_billed(result, Decimal("0.02"), "test")
+    bench.apply_billed(result, Decimal("0.02"), "test", {"T4": "0.015"})
     assert result["cost_total"]["kind"] == "billed" and result["cost_total"]["estimated_usd"] == "0.0400"
     assert [g["cost"]["amount_usd"] for g in result["groups"]] == ["0.015000", "0.005000"]
     assert result["tasks"][0]["cost"]["kind"] == "allocated"
+    assert result["cost_total"]["by_resource"] == {"T4": "0.015"}
+    assert "image_build" in result["cost_total"]["includes"]
+    bench.apply_billed(result, Decimal("0.021"), "again")  # a second reconcile keeps the estimate
+    assert result["cost_total"]["estimated_usd"] == "0.0400" and result["cost_total"]["amount_usd"] == "0.021"
 
 
 def test_ledger_stop_raises_after_in_flight_groups_finish(fake_blender, make_blend):

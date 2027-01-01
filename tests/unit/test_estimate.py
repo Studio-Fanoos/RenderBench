@@ -27,10 +27,14 @@ def test_mean_interval_by_hand():
     assert mean_interval([4.0]) == (4.0, None)
 
 
-def _result(renders, overheads, scaledown=0.0):
-    """A minimal result document: one group per frame, all for config cfg-a."""
+def _result(renders, overheads, starts=None):
+    """A minimal result document: one group per frame, all for config cfg-a.
+
+    ``overheads`` are inside the container; ``starts`` (default 3 s) come on top in the round trip.
+    """
+    starts = starts or [3.0] * len(renders)
     tasks, groups = [], []
-    for i, (r, o) in enumerate(zip(renders, overheads, strict=True)):
+    for i, (r, o, st) in enumerate(zip(renders, overheads, starts, strict=True)):
         tasks.append(
             {
                 "task_id": i,
@@ -48,30 +52,72 @@ def _result(renders, overheads, scaledown=0.0):
                 "config_id": "cfg-a",
                 "tasks": [i],
                 "error": None,
-                "timings_s": {"local_roundtrip": o + 2 * r, "warmup_render": r, "first_frame_excess": 0.0},
+                "timings_s": {
+                    "local_roundtrip": st + o + 2 * r,
+                    "container_body": o + 2 * r,
+                    "warmup_render": r,
+                    "first_frame_excess": 0.0,
+                },
             }
         )
     return {"run_id": "run-x", "tasks": tasks, "groups": groups}
 
 
+START = {"low": 1.0, "point": 2.0, "high": 4.0, "source": "test"}
+
+
 def test_estimate_point_and_interval_by_hand():
     result = _result([4.0, 5.0, 6.0], [10.0, 12.0, 14.0])
-    doc = estimate(result, {"pricing": {"table_id": "t"}}, "cfg-a", 100, 10, 5, Decimal("0.001"), 2.0)
+    doc = estimate(result, {"pricing": {"table_id": "t"}}, "cfg-a", 100, 10, 5, Decimal("0.001"), START)
     jsonschema.validate(doc, json_schema("estimate"))
-    # 10 containers x (12 + 2) + 100 x 5 = 640 s; 2 waves x (12 + 10 x 5) = 124 s
+    # cost: 10 containers x (12 inside + 2 billed start) + 100 x 5 = 640 s
+    # wall: 2 waves x (12 + 3 start + 10 x 5) = 130 s
     assert doc["billable_s"]["point"] == 640.0
-    assert doc["wall_s"]["point"] == 124.0
-    assert doc["cost_usd"]["point"] == "0.64"
+    assert doc["wall_s"]["point"] == 130.0
+    assert doc["cost_usd"]["point"] == "0.6400"  # below a dollar: hundredths of a cent
     r_half = 4.303 / math.sqrt(3) * math.sqrt(97 / 99)
     o_half = 4.303 * 2 / math.sqrt(3)
-    assert doc["billable_s"]["low"] == pytest.approx(10 * (12 - o_half + 2) + 100 * (5 - r_half), abs=0.01)
-    assert doc["billable_s"]["high"] == pytest.approx(10 * (12 + o_half + 2) + 100 * (5 + r_half), abs=0.01)
+    assert doc["billable_s"]["low"] == pytest.approx(10 * (12 - o_half + 1) + 100 * (5 - r_half), abs=0.01)
+    assert doc["billable_s"]["high"] == pytest.approx(10 * (12 + o_half + 4) + 100 * (5 + r_half), abs=0.01)
+    assert doc["wall_s"]["high"] == pytest.approx(2 * (15 + o_half + 10 * (5 + r_half)), abs=0.01)
     assert doc["method"]["name"] == "t-interval-fpc-bonferroni" and doc["method"]["confidence"] == 0.9
     assert "low confidence" in doc["method"]["label"]
+    assert doc["warnings"] == []
+
+
+def test_waiting_for_capacity_counts_in_wall_time_not_in_cost():
+    quick = _result([5.0, 5.0, 5.0], [12.0, 12.0, 12.0])
+    queued = _result([5.0, 5.0, 5.0], [12.0, 12.0, 12.0], starts=[70.0, 95.0, 70.0])
+    args = ("cfg-a", 100, 10, 5, Decimal("0.001"), START)
+    a, b = estimate(quick, {"pricing": None}, *args), estimate(queued, {"pricing": None}, *args)
+    assert a["billable_s"] == b["billable_s"] and a["cost_usd"] == b["cost_usd"]
+    assert b["wall_s"]["point"] > a["wall_s"]["point"] + 100
+    assert a["warnings"] == [] and "waiting for capacity" in b["warnings"][0]
+    assert b["inputs"]["container_start_s"] == {"min": 70.0, "max": 95.0}
+
+
+def test_own_bill_becomes_the_point_of_the_billed_start():
+    result = _result([4.0, 5.0, 6.0], [10.0, 12.0, 14.0])
+    inside = sum(g["timings_s"]["container_body"] for g in result["groups"])  # 66 s
+    doc = estimate(
+        result,
+        {"pricing": None},
+        "cfg-a",
+        100,
+        10,
+        5,
+        Decimal("0.001"),
+        START,
+        billed_container_s=inside + 30,
+    )
+    st = doc["inputs"]["billed_start_s_per_container"]
+    assert st["point"] == 10.0 and st["low"] == 1.0 and st["high"] == 10.0  # 30 s over 3 containers
+    assert "own bill" in st["source"]
+    assert doc["billable_s"]["point"] == 10 * (12 + 10) + 100 * 5
 
 
 def test_estimate_without_enough_samples_is_point_only():
-    doc = estimate(_result([4.0], [10.0]), {"pricing": None}, "cfg-a", 450, 45, 10, None, 0.0)
+    doc = estimate(_result([4.0], [10.0]), {"pricing": None}, "cfg-a", 450, 45, 10, None)
     jsonschema.validate(doc, json_schema("estimate"))
     assert doc["method"]["name"] == "point-only" and doc["billable_s"]["low"] is None
     assert doc["cost_usd"] is None and doc["cost_kind"] == "none"
@@ -80,6 +126,6 @@ def test_estimate_without_enough_samples_is_point_only():
 
 def test_estimate_refuses_unknown_config_and_bad_job():
     with pytest.raises(EstimateError):
-        estimate(_result([4.0], [10.0]), {}, "cfg-b", 10, 1, 1, None, 0.0)
+        estimate(_result([4.0], [10.0]), {}, "cfg-b", 10, 1, 1, None)
     with pytest.raises(EstimateError):
-        estimate(_result([4.0], [10.0]), {}, "cfg-a", 0, 1, 1, None, 0.0)
+        estimate(_result([4.0], [10.0]), {}, "cfg-a", 0, 1, 1, None)

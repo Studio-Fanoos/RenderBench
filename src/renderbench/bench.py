@@ -500,12 +500,16 @@ def write_reports(run_dir: Path) -> None:
     report.write_all(run_dir, result, manifest)
 
 
-def apply_billed(result: dict, billed_usd: Decimal, source: str) -> dict:
+def apply_billed(
+    result: dict, billed_usd: Decimal, source: str, by_resource: dict[str, str] | None = None
+) -> dict:
     """Replace estimated amounts with a billed total, allocated over groups and tasks.
 
     Groups get a share in proportion to their estimated amount (which is proportional to
     billable seconds at one rate); tasks keep their share of the group. Kind ``allocated``.
+    Reconciling twice keeps the first estimate.
     """
+    prior_estimate = result["cost_total"].get("estimated_usd")
     est = [Decimal(g["cost"]["amount_usd"]) for g in result["groups"] if g["cost"].get("amount_usd")]
     total_est = sum(est, Decimal(0))
     q = Decimal("0.000001")
@@ -530,9 +534,14 @@ def apply_billed(result: dict, billed_usd: Decimal, source: str) -> dict:
         **result["cost_total"],
         "kind": "billed",
         "amount_usd": str(billed_usd),
-        "estimated_usd": str(total_est.quantize(Decimal("0.0001"))),
+        "estimated_usd": prior_estimate or str(total_est.quantize(Decimal("0.0001"))),
         "source": source,
+        # everything billed to the run's app: an image build that ran for it and egress included
+        "includes": ["container_startup", "render", "idle_scaledown", "image_build", "egress"],
+        "excludes": ["credits"],
     }
+    if by_resource:
+        result["cost_total"]["by_resource"] = by_resource
     return result
 
 

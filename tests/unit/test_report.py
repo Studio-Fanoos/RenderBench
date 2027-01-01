@@ -73,7 +73,7 @@ def test_html_escapes_everything_and_loads_nothing_external():
     assert "<script>" not in page and "&lt;script&gt;" in page
     assert "a&lt;b&gt;.blend" in page
     assert not re.search(r'(src|href)="(?!data:)', page)
-    assert "not the invoice" in page and "image build: not in the budget" in page
+    assert "not the invoice" in page and "reserves a fixed 0.02 USD" in page
 
 
 def test_markdown_and_csv():

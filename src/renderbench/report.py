@@ -23,7 +23,11 @@ GUARANTEE = (
     "The budget bounds RenderBench's own worst-case estimate (tariff table, resources with "
     "limit = request, no region or non-preemptible surcharge, one attempt per group), not the invoice."
 )
-IMAGE_BUILD = "image build: not in the budget (Modal does not document whether builds are billed)"
+IMAGE_BUILD = (
+    "Image build: Modal bills it to the run (about 0.002 USD for the Blender 5.3.1 image, measured "
+    "2027-01-01). RenderBench cannot measure or stop a build, so the budget reserves a fixed 0.02 USD "
+    "for it; a larger or slower build can cost more. reconcile shows the billed amount, build included."
+)
 
 
 def _fmt(v, digits: int = 3) -> str:
@@ -41,7 +45,7 @@ def config_rows(result: dict, manifest: dict) -> list[dict]:
         cid = cfg["config_id"]
         tasks = [t for t in result["tasks"] if t["config_id"] == cid]
         renders = [t["timings_s"]["render"] for t in tasks if t["status"] == "ok"]
-        _, overhead = samples_from_run(result, cid)
+        overhead = samples_from_run(result, cid).wall_overhead
         costs = [
             Decimal(g["cost"]["amount_usd"])
             for g in result["groups"]

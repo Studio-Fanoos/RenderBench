@@ -48,9 +48,19 @@ TRANSFER_MARGIN_S = 20.0
 SYSTEM_PACKAGES = (
     "libx11-6", "libxi6", "libxxf86vm1", "libxfixes3", "libxrender1", "libxkbcommon0",
     "libsm6", "libice6", "libgl1", "libegl1", "xz-utils", "curl",
-)  # fmt: skip  # inside the function, outside Blender: writing inputs, reading outputs
-# must match the caller's Python: the function is sent with serialized=True
+)  # fmt: skip
+# The image's Python runs inside the function, outside Blender (writing inputs, reading
+# outputs). It must match the caller's Python, because the function is sent with serialized=True.
 PYTHON_VERSION = f"{sys.version_info.major}.{sys.version_info.minor}"
+# Billed seconds per container beyond the time measured inside it (container start, idle
+# window, shutdown). Observed, not documented: 9 runs with 33 containers on T4, 2027-01-01,
+# Modal billing report against RenderBench's timings (DESIGN.md section 18.2).
+BILLED_START_S = {
+    "low": 0.0,
+    "point": 1.5,
+    "high": 8.4,
+    "source": "observed on Modal T4, 2027-01-01: 0.1 to 8.4 s, median 1.5 s (DESIGN.md 18.2)",
+}
 
 
 def sdk_status() -> dict:
@@ -229,7 +239,15 @@ class ModalGateway:
         rows = modal.Workspace.from_context().billing.report(
             start=start, end=end, resolution="h", tag_names=["renderbench_run"]
         )
-        return [{"interval_start": r.interval_start, "cost": r.cost, "tags": dict(r.tags)} for r in rows]
+        return [
+            {
+                "interval_start": r.interval_start,
+                "cost": r.cost,
+                "by_resource": {k: str(v) for k, v in (r.cost_by_resource or {}).items()},
+                "tags": dict(r.tags),
+            }
+            for r in rows
+        ]
 
 
 GATEWAY = ModalGateway  # replaced by a fake in tests
@@ -266,7 +284,9 @@ class ModalBackend:
         """Only the .blend bytes leave the machine, never a local path."""
         src = payload["input"]
         if "path" in src:
-            data = self._blend_cache.setdefault(src["path"], Path(src["path"]).read_bytes())
+            data = self._blend_cache.get(src["path"])
+            if data is None:  # read once per run, not once per group
+                data = self._blend_cache[src["path"]] = Path(src["path"]).read_bytes()
             payload = {**payload, "input": {"bytes": data}}
         return payload
 
@@ -312,34 +332,43 @@ class ModalBackend:
 
 
 def billed_cost(manifest: dict, result: dict | None = None, now: dt.datetime | None = None) -> tuple:
-    """(amount as a string, note) from Modal's hourly billing report, or (None, reason)."""
+    """(amount, note, cost per resource) from Modal's hourly billing report, or (None, reason, None).
+
+    The amount is everything billed to the run's app in those hours: container time, an image
+    build that ran for it, and network egress, before credits.
+    """
     now = now or dt.datetime.now(dt.UTC)
     start = dt.datetime.strptime(manifest["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.UTC)
     finished = (result or {}).get("finished_at") or manifest["created_at"]
     end_run = dt.datetime.strptime(finished, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=dt.UTC)
     closes = end_run.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
     if now < closes:
-        return None, f"Modal reports full hours only; try again after {closes:%Y-%m-%d %H:%M} UTC"
+        return None, f"Modal reports full hours only; try again after {closes:%Y-%m-%d %H:%M} UTC", None
     try:
         rows = GATEWAY.billing_rows(start.replace(minute=0, second=0, microsecond=0), closes)
     except Exception as exc:  # noqa: BLE001 - plan without billing reports, auth, network
         from renderbench.redact import redact_text
 
-        return None, redact_text(f"billing report not available ({type(exc).__name__}: {exc})")[:300]
+        return None, redact_text(f"billing report not available ({type(exc).__name__}: {exc})")[:300], None
     mine = [r for r in rows if r["tags"].get("renderbench_run") == manifest["run_id"]]
     if not mine:
         return (
             None,
             "no billing rows carry this run's tag (billing data can lag; reports are Team/Enterprise only)",
+            None,
         )
     total = sum((Decimal(str(r["cost"])) for r in mine), Decimal(0))
+    by_resource: dict[str, Decimal] = {}
+    for r in mine:
+        for k, v in (r.get("by_resource") or {}).items():
+            by_resource[k] = by_resource.get(k, Decimal(0)) + Decimal(str(v))
     hours = sorted({r["interval_start"].strftime("%Y-%m-%d %H:00") for r in mine})
-    return str(
-        total
-    ), f"Modal billing report, {len(mine)} row(s), hours {', '.join(hours)} UTC, before credits"
+    note = f"Modal billing report, {len(mine)} row(s), hours {', '.join(hours)} UTC, before credits"
+    return str(total), note, {k: str(v) for k, v in sorted(by_resource.items())}
 
 
 __all__ = [
+    "BILLED_START_S",
     "DEFAULT_BLENDER",
     "GATEWAY",
     "ModalBackend",

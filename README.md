@@ -29,9 +29,10 @@ Other commands: `doctor`, `scenes list|build`, `compare`, `report`, `reconcile`,
 --disable-autoexec` and the file is opened with scripts disabled. On Modal the render function is a
 restricted function without network access.
 
-The budget bounds RenderBench's estimate (tariff table, fixed resources), not Modal's invoice; an
-image build is not in the budget. `reconcile` shows the billed amount where Modal provides billing
-reports.
+The budget bounds RenderBench's own worst-case estimate (tariff table, fixed resources), not Modal's
+invoice. It reserves a fixed 0.02 USD for the image build, which Modal bills to the run (about
+0.002 USD for the Blender 5.3.1 image); a larger build can cost more. `reconcile` shows the billed
+amount where Modal provides billing reports.
 
 ## Development
 
