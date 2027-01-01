@@ -17,6 +17,7 @@ from pathlib import Path
 
 from renderbench import __version__
 from renderbench.blendfile import BlendHeader
+from renderbench.budget import BudgetStop
 from renderbench.models import SCHEMA_VERSION
 from renderbench.plan import Plan
 from renderbench.quality import check_output, load_rgba, psnr, ssim
@@ -116,6 +117,31 @@ def source_info(
         "header": header.to_dict() if header else None,
         "scene": scene,
         "builtin_scene": None,
+    }
+
+
+def scene_manifest(name: str, raw: dict) -> dict:
+    """Describe a generated built-in scene (DESIGN.md section 12)."""
+    from renderbench.scenes import SCENES
+
+    ev = next((e for e in raw["events"] if e.get("event") == "scene_built"), {})
+    blend = raw["blend"]
+    return {
+        "scene": name,
+        "description": SCENES[name],
+        "script_sha256": raw["script_sha256"],
+        "blender_version": ev.get("blender_version"),
+        "seed": ev.get("seed"),
+        "objects": ev.get("objects"),
+        "materials": ev.get("materials"),
+        "frame_start": ev.get("frame_start"),
+        "frame_end": ev.get("frame_end"),
+        "fps": ev.get("fps"),
+        "render": ev.get("render"),
+        "blend_sha256": hashlib.sha256(blend).hexdigest(),
+        "blend_size_bytes": len(blend),
+        "license": "CC0-1.0",
+        "note": "the script hash and statistics identify the scene; .blend bytes can differ between builds",
     }
 
 
@@ -442,11 +468,52 @@ def run(
         min_psnr=min_psnr,
     )
     write_json(run_dir / "result.json", result)
+    write_reports(run_dir)
     return result, code
 
 
-class BudgetStop(Exception):
-    """Raised by a backend when the ledger has no room for the next group."""
+def write_reports(run_dir: Path) -> None:
+    """Reports are built from the redacted files on disk, never from in-memory data."""
+    from renderbench import report
+
+    result, manifest = report.load_run(run_dir)
+    report.write_all(run_dir, result, manifest)
+
+
+def apply_billed(result: dict, billed_usd: Decimal, source: str) -> dict:
+    """Replace estimated amounts with a billed total, allocated over groups and tasks.
+
+    Groups get a share in proportion to their estimated amount (which is proportional to
+    billable seconds at one rate); tasks keep their share of the group. Kind ``allocated``.
+    """
+    est = [Decimal(g["cost"]["amount_usd"]) for g in result["groups"] if g["cost"].get("amount_usd")]
+    total_est = sum(est, Decimal(0))
+    q = Decimal("0.000001")
+    for g in result["groups"]:
+        amount = g["cost"].get("amount_usd")
+        if amount is None or total_est == 0:
+            continue
+        factor = billed_usd / total_est
+        g["cost"] = {
+            **g["cost"],
+            "kind": "allocated",
+            "amount_usd": str((Decimal(amount) * factor).quantize(q)),
+        }
+        for t in result["tasks"]:
+            if t["group"] == g["group"] and t["cost"].get("amount_usd") is not None:
+                t["cost"] = {
+                    **t["cost"],
+                    "kind": "allocated",
+                    "amount_usd": str((Decimal(t["cost"]["amount_usd"]) * factor).quantize(q)),
+                }
+    result["cost_total"] = {
+        **result["cost_total"],
+        "kind": "billed",
+        "amount_usd": str(billed_usd),
+        "estimated_usd": str(total_est.quantize(Decimal("0.0001"))),
+        "source": source,
+    }
+    return result
 
 
 def print_summary(result: dict, run_dir: Path) -> None:

@@ -69,6 +69,8 @@ def main():
         with open(out, "wb") as fh:
             fh.write(b"BLENDER17-01v0503" + json.dumps({"scene_script": os.path.basename(script)}).encode())
         print(f"Saved: {out}", flush=True)
+        stats = {"objects": 4, "materials": 2, "seed": 7, "frame_start": 1, "frame_end": 450, "fps": 30}
+        emit("scene_built", blender_version=os.environ.get("FAKE_BLENDER_VERSION", "5.3.1"), **stats)
         return
     with open(rest[1], encoding="utf-8") as fh:
         spec = json.load(fh)

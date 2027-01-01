@@ -1,7 +1,6 @@
 """Schema names and versions for RenderBench documents.
 
-Phase 1 fixes the names, versions and compatibility rule; the dataclasses for manifest,
-result and estimate follow in phase 2 (DESIGN.md section 6).
+Documents are plain JSON objects; the shipped JSON Schemas describe them (DESIGN.md section 6).
 
 Compatibility rule: minor versions only add optional fields. Readers accept any minor
 version of a major they know and refuse unknown majors.

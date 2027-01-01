@@ -99,9 +99,6 @@ def _inspect_deep(path: Path, args: argparse.Namespace) -> int:
 
 
 def cmd_pricing(args: argparse.Namespace) -> int:
-    if args.action == "check":
-        print("renderbench pricing check: not implemented yet (phase 2)", file=sys.stderr)
-        return EXIT_ERROR
     try:
         table = load_bundled(provider=args.provider)
     except PricingError as exc:
@@ -115,6 +112,215 @@ def cmd_pricing(args: argparse.Namespace) -> int:
         print(f"  {gpu:<14} {rate}/s   {rate * 3600:.2f}/h")
     print(f"  {'CPU core':<14} {table.cpu_per_core_second}/s (min {table.cpu_min_cores} core)")
     print(f"  {'memory GiB':<14} {table.memory_per_gib_second}/s (min {table.memory_min_mib} MiB)")
+    return EXIT_OK
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    """Report what RenderBench can use. Never starts Blender and never reads credentials."""
+    import platform
+    import shutil
+    from importlib.metadata import version
+
+    ok = True
+    print(
+        f"renderbench {__version__}, Python {platform.python_version()}, "
+        f"numpy {version('numpy')}, pillow {version('pillow')}"
+    )
+    try:
+        table = load_bundled()
+        age = table.age_days()
+        print(f"tariff table {table.id}: retrieved {table.retrieved.isoformat()} ({age} days ago)")
+        if table.is_stale():
+            print("warning: the tariff table is older than 60 days; prices may have changed")
+    except PricingError as exc:
+        ok = False
+        print(f"error: {exc}")
+    if args.backend == "local":
+        from renderbench.backends.local import BlenderNotFound, resolve_blender
+        from renderbench.redact import Redactor
+
+        try:
+            cmd = resolve_blender(args.blender)
+            print(f"Blender: found at {Redactor()(cmd[0])} (the version is checked when a run starts)")
+        except BlenderNotFound as exc:
+            ok = False
+            print(f"Blender: {exc}")
+        smi = shutil.which("nvidia-smi")
+        print(f"GPU metrics: {'nvidia-smi found' if smi else 'unavailable (no nvidia-smi)'}")
+    else:
+        from renderbench.backends.modal_backend import sdk_status
+
+        st = sdk_status()
+        if not st["installed"]:
+            ok = False
+            print("Modal SDK: not installed (install the extra: renderbench[modal])")
+        else:
+            print(f"Modal SDK: {st['version']}")
+        print(f"Modal credentials: {st['credentials']} (contents are never read or shown)")
+        ok = ok and st["credentials"] != "none found"
+    return EXIT_OK if ok else EXIT_ERROR
+
+
+def cmd_scenes(args: argparse.Namespace) -> int:
+    from renderbench.scenes import SCENES
+
+    if args.action == "list":
+        for name, text in SCENES.items():
+            print(f"{name:<15} {text}")
+        return EXIT_OK
+    if not args.name or not args.out:
+        print("error: scenes build needs NAME (or all) and --out DIR", file=sys.stderr)
+        return EXIT_REFUSED
+    names = list(SCENES) if args.name == "all" else [args.name]
+    if any(n not in SCENES for n in names):
+        print(f"error: unknown scene; known: {', '.join(SCENES)}", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.backend == "modal":
+        return _not_implemented(args)
+    from renderbench.backends.local import BlenderNotFound, resolve_blender
+    from renderbench.bench import scene_manifest
+    from renderbench.execute import build_scene
+
+    try:
+        cmd = resolve_blender(args.blender)
+    except BlenderNotFound as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    code = EXIT_OK
+    for name in names:
+        raw = build_scene(name, cmd)
+        if not raw["ok"]:
+            print(f"{name}: build failed\n{raw['log'][-2000:]}", file=sys.stderr)
+            code = EXIT_CHECKS
+            continue
+        (out / f"{name}.blend").write_bytes(raw["blend"])
+        doc = scene_manifest(name, raw)
+        (out / f"{name}.scene.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+        print(
+            f"{name}: {doc['objects']} objects, {doc['materials']} materials, "
+            f"sha256 {doc['blend_sha256'][:16]}..."
+        )
+    return code
+
+
+def _rate_for(manifest: dict, config_id: str):
+    """Per-second price of one container for a config of a run, and its scale-down window."""
+    pricing = manifest.get("pricing")
+    if not pricing:
+        return None, 0.0
+    from decimal import Decimal
+
+    cfg = next(c for c in manifest["plan"]["configs"] if c["config_id"] == config_id)
+    b = manifest["backend"]
+    table = load_bundled(pricing["table_id"], provider=b["name"])
+    rate = table.per_second(cfg.get("gpu"), Decimal(str(b["cpu_cores"])), Decimal(str(b["memory_gib"])))
+    return rate, float(b.get("scaledown_s", 0.0))
+
+
+def cmd_estimate(args: argparse.Namespace) -> int:
+    import math
+
+    from renderbench.estimate import EstimateError, estimate, print_estimate
+    from renderbench.frames import parse_frames
+    from renderbench.models import SchemaVersionError
+    from renderbench.report import load_run
+
+    try:
+        result, manifest = load_run(Path(args.run_dir))
+        n = len(parse_frames(args.frames))
+        ids = [c["config_id"] for c in manifest["plan"]["configs"] if c["role"] == "candidate"]
+        if args.config:
+            if args.config not in ids:
+                raise ValueError(
+                    f"config {args.config} is not a candidate in this run; candidates: {', '.join(ids)}"
+                )
+            cid = args.config
+        elif len(ids) == 1:
+            cid = ids[0]
+        else:
+            raise ValueError(f"this run has several configs; pass --config (one of {', '.join(ids)})")
+        k = args.frames_per_container or math.ceil(n / args.parallel)
+        rate, scaledown = _rate_for(manifest, cid)
+        doc = estimate(result, manifest, cid, n, k, args.parallel, rate, scaledown)
+    except (OSError, ValueError, FrameSpecError, EstimateError, SchemaVersionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print_estimate(doc)
+    if args.output:
+        Path(args.output).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+    return EXIT_OK
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    from renderbench.models import SchemaVersionError
+    from renderbench.report import compare, compare_markdown
+
+    reference = None
+    if args.reference:
+        run, _, cfg = args.reference.rpartition(":")
+        if not run or not cfg:
+            print("error: --reference must be RUN_DIR:CONFIG", file=sys.stderr)
+            return EXIT_REFUSED
+        reference = (Path(run), cfg)
+    try:
+        rows = compare([Path(d) for d in args.run_dirs], reference)
+    except (OSError, ValueError, SchemaVersionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    print(compare_markdown(rows), end="")
+    return EXIT_OK
+
+
+def cmd_report(args: argparse.Namespace) -> int:
+    from renderbench.models import SchemaVersionError
+    from renderbench.report import load_run, render
+
+    run_dir = Path(args.run_dir)
+    try:
+        result, manifest = load_run(run_dir)
+    except (OSError, ValueError, SchemaVersionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    text = render(args.format, result, manifest, run_dir)
+    if args.output:
+        Path(args.output).write_text(text, encoding="utf-8")
+    else:
+        print(text, end="")
+    return EXIT_OK
+
+
+def cmd_reconcile(args: argparse.Namespace) -> int:
+    from decimal import Decimal
+
+    from renderbench import bench
+    from renderbench.models import SchemaVersionError
+    from renderbench.report import load_run
+
+    run_dir = Path(args.run_dir)
+    try:
+        result, manifest = load_run(run_dir)
+    except (OSError, ValueError, SchemaVersionError) as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_ERROR
+    if manifest["backend"]["name"] != "modal":
+        print(
+            f"{manifest['backend']['name']} run: there is no billing data; "
+            f"cost stays {result['cost_total']['kind']}"
+        )
+        return EXIT_OK
+    from renderbench.backends.modal_backend import billed_cost
+
+    amount, note = billed_cost(manifest)
+    if amount is None:
+        print(f"billed cost not available: {note}; cost stays estimated")
+        return EXIT_OK
+    est = result["cost_total"].get("amount_usd")
+    bench.apply_billed(result, Decimal(amount), note)
+    bench.write_json(run_dir / "result.json", result)
+    bench.write_reports(run_dir)
+    print(f"billed: {amount} USD (estimated was {est} USD); {note}")
     return EXIT_OK
 
 
@@ -243,7 +449,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("doctor", help="check Blender, backend access and tariff table age")
     p.add_argument("--backend", choices=["local", "modal"], default="local")
     p.add_argument("--blender", metavar="PATH")
-    p.set_defaults(func=_not_implemented)
+    p.set_defaults(func=cmd_doctor)
 
     p = sub.add_parser("inspect", help="show what a .blend contains (header only unless --deep)")
     p.add_argument("scene", metavar="SCENE.blend")
@@ -259,7 +465,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("name", nargs="?")
     p.add_argument("--out", metavar="DIR")
     p.add_argument("--backend", choices=["local", "modal"], default="local")
-    p.set_defaults(func=_not_implemented)
+    p.add_argument("--blender", metavar="PATH")
+    p.set_defaults(func=cmd_scenes)
 
     p = sub.add_parser("bench", help="render sample frames and measure time, cost and quality")
     src = p.add_mutually_exclusive_group(required=True)
@@ -287,12 +494,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--paid", action="store_true", help="allow a paid backend to spend money")
     p.add_argument("--confirm-budget", action="store_true", help="required for budgets above 25 USD")
     p.add_argument("--timeout", type=float, metavar="SECONDS")
-    p.add_argument("--retries", type=int, default=0)
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--yes", action="store_true", help="skip the upload prompt (the list is still shown)")
     p.add_argument("--allow-version-mismatch", action="store_true")
     p.add_argument("--allow-missing-assets", action="store_true")
-    p.add_argument("--record-paths", action="store_true")
     p.add_argument("--blender", metavar="PATH")
     p.add_argument("--blender-version", metavar="X.Y.Z")
     p.set_defaults(func=cmd_bench)
@@ -301,29 +506,28 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("run_dir", metavar="RUN_DIR")
     p.add_argument("--frames", required=True, metavar="SPEC")
     p.add_argument("--parallel", type=int, default=1)
-    p.add_argument("--frames-per-container", type=int, default=1)
+    p.add_argument("--frames-per-container", type=int, help="default: frames spread evenly over --parallel")
     p.add_argument("--config", metavar="ID")
-    p.set_defaults(func=_not_implemented)
+    p.add_argument("-o", "--output", metavar="PATH", help="also write the estimate document (JSON)")
+    p.set_defaults(func=cmd_estimate)
 
     p = sub.add_parser("compare", help="compare runs on time, cost and image quality")
     p.add_argument("run_dirs", nargs="+", metavar="RUN_DIR")
     p.add_argument("--reference", metavar="RUN_DIR:CONFIG")
-    p.add_argument("--min-ssim", type=float)
-    p.add_argument("--min-psnr", type=float)
-    p.set_defaults(func=_not_implemented)
+    p.set_defaults(func=cmd_compare)
 
     p = sub.add_parser("report", help="write a readable report for a run")
     p.add_argument("run_dir", metavar="RUN_DIR")
     p.add_argument("--format", choices=["html", "md", "json", "csv"], default="html")
     p.add_argument("-o", "--output", metavar="PATH")
-    p.set_defaults(func=_not_implemented)
+    p.set_defaults(func=cmd_report)
 
     p = sub.add_parser("reconcile", help="replace estimated cost with billed cost when available")
     p.add_argument("run_dir", metavar="RUN_DIR")
-    p.set_defaults(func=_not_implemented)
+    p.set_defaults(func=cmd_reconcile)
 
-    p = sub.add_parser("pricing", help="show the bundled tariff table or compare it with live rates")
-    p.add_argument("action", choices=["show", "check"])
+    p = sub.add_parser("pricing", help="show the bundled tariff table")
+    p.add_argument("action", choices=["show"])
     p.add_argument("--provider", default="modal")
     p.set_defaults(func=cmd_pricing)
 

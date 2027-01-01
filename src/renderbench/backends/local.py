@@ -14,7 +14,6 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from renderbench.backends.base import Capabilities
 from renderbench.execute import execute_group
 
 PLATFORM_DEFAULTS = {
@@ -55,10 +54,7 @@ class LocalBackend:
     def __init__(self, blender_cmd: list[str]):
         self.blender_cmd = blender_cmd
 
-    def capabilities(self) -> Capabilities:
-        return Capabilities(paid=False, gpu_metrics=shutil.which("nvidia-smi") is not None, billing=False)
-
-    def run_groups(self, jobs: list[tuple[int, dict]], guard=None) -> Iterator[tuple[int, dict, float]]:
+    def run_groups(self, jobs: list[tuple[int, dict]], ledger=None) -> Iterator[tuple[int, dict, float]]:
         for index, payload in jobs:
             t = time.monotonic()
             raw = execute_group(payload, self.blender_cmd)
@@ -67,6 +63,3 @@ class LocalBackend:
 
     def cancel(self) -> None:
         """Nothing to cancel: groups run in the foreground and stop with the process."""
-
-    def billed_cost(self, manifest: dict) -> None:
-        return None

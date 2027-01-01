@@ -36,10 +36,10 @@ Indie developers, 3D generalists and small studios who render with Blender Cycle
 - **No prediction without measuring.** No "complexity score" guesses; every estimate rests on frames rendered with the real scene on the real backend.
 - **Cycles only.** EEVEE in headless containers depends on EGL/OpenGL availability and is out of scope for v1.
 - **Two backends:** local (macOS, Linux, Windows) and Modal. The adapter interface allows more later; none are promised.
-- **No scene optimisation advice**, no Blender add-on or GUI, no multi-GPU per container, no electricity-cost claims (a user may supply watts and a price; the result is then labelled user-supplied).
+- **No scene optimisation advice**, no Blender add-on or GUI, no multi-GPU per container, no electricity-cost claims (local runs record cost `none`).
 - **No sandbox for local runs.** Local Blender runs with your user's permissions. Untrusted files are safer on Modal (container isolation is Modal's, not ours).
 - **No legal advice.** Section 14 records our licensing reading, not a legal opinion.
-- **Cut from v1** (little value for the work): FLIP metric, `inspect --deep` on Modal (local only; every Modal run reports the same probe data), `pricing check` against live rates, Open Data scaling hints.
+- **Cut from v1** (little value for the work): FLIP metric, `inspect --deep` on Modal (local only; every Modal run reports the same probe data), `pricing check` against live rates, Open Data scaling hints, the `renderbench.toml` job file (flags only), `--record-paths`, user-supplied electricity cost (`--power-watts`, `--energy-price`), a `--retries` flag (always 0), and dataclasses for the documents (they are plain JSON objects checked against the shipped JSON Schemas).
 
 ## 2. Existing tools (checked 2026-12-31 / 2027-01-01, sources opened directly)
 
@@ -81,9 +81,9 @@ Entry point `renderbench` (also `python -m renderbench`). Standard library `argp
 renderbench version
 renderbench doctor   [--backend local|modal] [--blender PATH]
 renderbench inspect  SCENE.blend [--deep] [--blender PATH]
-renderbench scenes   list | build NAME|all --out DIR [--backend local|modal]
+renderbench scenes   list | build NAME|all --out DIR [--backend local|modal] [--blender PATH]
 renderbench bench    SCENE.blend | --scene NAME   [options]
-renderbench estimate RUN_DIR --frames RANGE [--parallel N] [--frames-per-container K] [--config ID]
+renderbench estimate RUN_DIR --frames RANGE [--parallel N] [--frames-per-container K] [--config ID] [-o PATH]
 renderbench compare  RUN_DIR [RUN_DIR ...] [--reference RUN_DIR:CONFIG]
 renderbench report   RUN_DIR [--format html|md|json|csv] [-o PATH]
 renderbench reconcile RUN_DIR
@@ -118,13 +118,15 @@ renderbench compare runs/A runs/B --reference runs/A:cfg-9c1e
 renderbench report runs/2027-01-01T104500Z-7f3a --format html
 ```
 
-`bench` options: `--frames` (`1,120,240` or `1-450`), `--sample-frames N` with `--seed` (stratified sampling), `--frames-per-container K` (default: one container group per config and repeat), `--preset`, `--samples a,b,c`, `--resolution WxH`, `--resolution-percentage`, `--device cpu|gpu`, `--gpu TYPE[,TYPE]` (Modal), `--repeat N`, `--reference-samples N`, `--backend`, `--out DIR` (default `./runs`), `--parallel N`, `--budget USD`, `--paid`, `--timeout SECONDS`, `--dry-run`, `--yes`, `--allow-version-mismatch`, `--blender PATH` (local), `--blender-version X.Y.Z` (Modal image).
+`bench` options: `--frames` (`1,120,240` or `1-450`), `--sample-frames N` with `--seed` (stratified sampling), `--frames-per-container K` (default: one container group per config and repeat), `--preset`, `--samples a,b,c`, `--resolution WxH`, `--resolution-percentage`, `--device cpu|gpu`, `--gpu TYPE[,TYPE]` (Modal), `--repeat N`, `--reference-samples N`, `--backend`, `--out DIR` (default `./runs`), `--parallel N`, `--budget USD`, `--paid`, `--confirm-budget`, `--timeout SECONDS` (per task, default 600), `--dry-run`, `--yes`, `--allow-version-mismatch`, `--allow-missing-assets`, `--scene-name NAME`, `--min-ssim`, `--min-psnr`, `--blender PATH` (local), `--blender-version X.Y.Z` (Modal image; only versions with a pinned tarball hash).
+
+`estimate` spreads the frames evenly over `--parallel` containers unless `--frames-per-container` is given; `-o` also writes the estimate document.
 
 Presets (overridable): `draft` (50 %, 16 spp), `preview` (100 %, 32 spp), `final` (100 %, 128 spp), `reel-1080x1920` (1080x1920, 48 spp), `uhd-2160x3840` (2160x3840, 64 spp). All with Cycles and the scene's own denoiser setting unless overridden.
 
 Exit codes: `0` ok, `1` error, `2` usage error or refused (for example paid run without `--paid`/`--budget`), `3` stopped by budget, `4` checks failed (empty or broken output, missing assets, version mismatch without override).
 
-Optional job file `renderbench.toml` holds the same options; command-line flags win. No other config lookup, no merging across directories.
+There is no config file: every option is a flag.
 
 ## 5. Run directory
 
@@ -179,7 +181,7 @@ All files carry `schema` and `schema_version` (`MAJOR.MINOR`). Minor versions on
 }
 ```
 
-Paths are stored as basenames. Full paths (which can contain user names) are recorded only with `--record-paths`.
+Paths are stored as basenames; full paths, which can contain user names, are never recorded.
 
 ### 6.2 Result (`renderbench/result` 1.0)
 
@@ -219,7 +221,7 @@ Paths are stored as basenames. Full paths (which can contain user names) are rec
 }
 ```
 
-`cost.kind` is one of `billed` (from the provider's billing data), `allocated` (a billed total split over tasks in proportion to billable seconds), `estimated` (tariff table), `user_supplied` (local electricity, from user input) or `none`. Reports always print the kind next to the amount.
+`cost.kind` is one of `billed` (from the provider's billing data), `allocated` (a billed total split over tasks in proportion to billable seconds), `estimated` (tariff table) or `none` (local runs). The schema also reserves `user_supplied`, unused in v1. Reports always print the kind next to the amount.
 
 ### 6.3 Estimate (`renderbench/estimate` 1.0)
 
@@ -232,20 +234,18 @@ Records the inputs (run_id, config_id, N, k, P), the point estimate and interval
 ```python
 class Backend(Protocol):
     name: str
+    paid: bool
 
-    # paid, gpu_metrics, billing, max_parallel
-    def capabilities(self) -> Capabilities: ...
-
-    # checks (Blender found, version, auth present), uploads list, worst-case cost, refusals
-    def preflight(self, plan: Plan) -> Preflight: ...
-
-    def run(self, plan: Plan, guard: BudgetGuard, sink: EventSink) -> Iterator[TaskResult]: ...
+    # execute groups (payload: input, spec, timeout_s); yield (index, raw outcome, round trip s).
+    # A paid backend calls ledger.reserve(index) before and ledger.settle(index, s) after each group.
+    def run_groups(
+        self, jobs: list[tuple[int, dict]], ledger: Ledger | None
+    ) -> Iterator[tuple[int, dict, float]]: ...
 
     def cancel(self) -> None: ...
-
-    # real billing for the run; None if the backend has none or it is not available yet
-    def billed_cost(self, manifest: Manifest) -> CostRecord | None: ...
 ```
+
+Everything else (plan, manifest, preflight, checks, costs, quality, reports) is backend-independent and lives in `bench.py`, `budget.py` and `report.py`, so both backends produce identical documents. The raw outcome of a group is plain data (events, redacted log, PNG bytes per task, GPU samples, timings), which is what makes `allow_pickle=False` possible on Modal.
 
 Both backends execute the same **runner contract**: a separate Blender process started as
 
@@ -264,7 +264,7 @@ The `loaded` event carries the probe data: Blender version, scene, render settin
 - Blender path from `--blender`, `RENDERBENCH_BLENDER`, `PATH`, then platform defaults (`/Applications/Blender.app/Contents/MacOS/Blender`, `C:\Program Files\Blender Foundation\Blender X.Y\blender.exe`).
 - One process per container group; per-task timeout; the whole process tree is killed on timeout or Ctrl-C.
 - GPU metrics: `nvidia-smi` sampling (Linux, Windows) when present; otherwise `source: "unavailable"`. macOS has no unprivileged GPU utilisation API, so it is reported unavailable rather than guessed.
-- Cost: `none`, or `user_supplied` with `--power-watts` and `--energy-price`.
+- Cost: `none`.
 - Tested on the development Mac only against a **fake Blender** (`tests/fakes/fake_blender.py`) that speaks the runner contract. Real Blender runs happen in CI (Linux) and on Modal.
 
 ### 7.3 Modal
@@ -279,7 +279,7 @@ The `loaded` event carries the probe data: Blender version, scene, render settin
 - GPU metrics: `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits -lms 500` runs inside the container during the render (Modal's GPU docs mention `nvidia-smi`).
 - Real cost: `modal.billing.workspace_billing_report(start, end, resolution="h", tag_names=["renderbench_run"])`, filtered on the run's tag. Modal offers billing reports **only on Team and Enterprise plans** (modal.com/docs/guide/billing), reports full hours only, and the report is before credits. On other plans, or before the hour has closed, `reconcile` says so and the cost stays `estimated`.
 - **Image builds.** Modal's documentation does not say whether image builds are billed. The first run per Blender version triggers a build (download and unpack about 400 MB). RenderBench cannot time-limit or measure that build, so it is **outside the ledger**; every paid plan prints `image build: not in the budget (Modal does not document whether builds are billed)`, and the preflight adds a fixed, labelled allowance of 0.02 USD to the worst case for it.
-- RenderBench never reads `~/.modal.toml` or token environment variables itself; the Modal SDK handles authentication. `doctor` reports only whether the SDK finds a configured token, never its value.
+- RenderBench never reads `~/.modal.toml` or token environment variables itself; the Modal SDK handles authentication. `doctor` reports only whether a Modal config file or the token environment variable *names* exist; it opens neither.
 
 ### 7.4 Budget enforcement
 
@@ -290,7 +290,7 @@ Applies to every paid backend. A paid run requires both `--paid` and `--budget U
 3. **Parallelism cap.** `max_containers = --parallel`; a group is only dispatched if the ledger has room for its worst case.
 4. **Ledger.** Before dispatching a group: `spent + worst(in flight) + worst(next) ≤ budget`, otherwise stop with `stop_reason: "budget"` and exit code 3. `spent` uses the measured billable time of finished groups.
 5. **Cancellation.** Ctrl-C or a budget stop cancels outstanding calls and stops the ephemeral app.
-6. **No retries** by default (a retry multiplies cost); `--retries N` counts toward the worst case.
+6. **No retries** (`retries=0`; a retry multiplies cost).
 
 What this guarantees: RenderBench's own **estimate** of the worst case stays within the budget, assuming the tariff table, limit = request for CPU and memory, and no region or non-preemptible surcharge. It does **not** guarantee the invoice: an image build, a price change or a platform overrun beyond the slack can make the real amount differ. Each plan and report says this, and `reconcile` shows the real amount where Modal's billing data is available.
 
@@ -309,13 +309,13 @@ billable_s = local_roundtrip + scaledown_window
 cost       = billable_s × (gpu_rate + cpu_cores × cpu_rate + memory_gib × memory_rate) × multiplier
 ```
 
-`local_roundtrip` includes time spent queueing for capacity, which Modal does not bill but which cannot be separated from container start from the outside. The estimate therefore leans high; `reconcile` shows the difference where billing data is available. The group cost is split over its tasks in proportion to their render time (kind `estimated`). Locally, cost is `none` unless the user supplies `--power-watts` and `--energy-price`.
+`local_roundtrip` includes time spent queueing for capacity, which Modal does not bill but which cannot be separated from container start from the outside. The estimate therefore leans high; `reconcile` shows the difference where billing data is available. The group cost is split over its tasks in proportion to their render time (kind `estimated`). Locally, cost is `none`.
 
 ### 8.3 Job estimate with interval
 
 **First frame.** The first frame a container renders is slower than the rest: kernels are loaded or compiled and scene data is built. If that excess stayed in the per-frame time, a long job would be overestimated, because it is paid once per container, not once per frame. The runner therefore renders the group's first frame twice: a warm-up render, then the measured render. The excess is `first_frame_excess = warmup_render − render(same frame)` (clamped at zero in the model, recorded raw). It belongs to the container overhead. Per-frame times only use warm renders. The warm-up costs one extra frame per group during benchmarking; in a real job there is no extra frame, only the excess, which is what the overhead models.
 
-Inputs from a run, for one config: mean warm render time per sampled frame `r_i` (repeats averaged first, i = 1..n), overhead per container start `o_j = queue_and_cold_start + blender_start + scene_load + first_frame_excess` (j = 1..m), scaledown `s`. Job: N frames, k frames per container, P parallel containers, C = ceil(N / k) containers, W = ceil(C / P) waves.
+Inputs from a run, for one config: mean warm render-and-save time per sampled frame `r_i` (repeats averaged first, i = 1..n), overhead per container start `o_j = local_roundtrip − scene_build − warmup_render − Σ(render + save of its tasks) + max(0, first_frame_excess)` (j = 1..m), scaledown `s`. Defining the overhead as the rest of the round trip puts everything a real job pays once per container into it: queueing, container and Blender start, file load, shutdown and transfers. Job: N frames, k frames per container, P parallel containers, C = ceil(N / k) containers, W = ceil(C / P) waves.
 
 ```text
 billable_s = C × (ō + s) + N × r̄
@@ -366,8 +366,8 @@ Assets: the user's cloud credentials, money, the user's files and machine, and t
 | Personal data in logs | Blender prints absolute paths. The same filter replaces the home directory with `~`, the user name with `<user>` and temporary work directories with `<work>`; tests plant a fake home path and user name and scan the run directory. | A user name that also occurs as an ordinary word is replaced there too (harmless). |
 | Compromised container returns a malicious payload | `allow_pickle=False`: results are plain data, never unpickled; PNG bytes are decoded with Pillow and size-checked. | Image decoder bugs in Pillow. |
 | Untrusted file reaches the network | `block_network=True` and `restrict_modal_access=True` on the render function; single-use containers. | None known on Modal; locally there is no network isolation. |
-| Hidden uploads | Upload list with names, sizes and hashes printed before any remote run and stored in the manifest; no telemetry; network only to the selected backend, and to Modal's rates API for `pricing check`. | None known. |
-| Runaway cost | Section 7.4: explicit `--paid` + `--budget`, preflight worst case, platform timeout, parallelism cap, ledger, no retries, cancellation. | Prices that changed since the table date; usage above requests; reported by `pricing check` and `reconcile`. |
+| Hidden uploads | Upload list with names, sizes and hashes printed before any remote run and stored in the manifest; no telemetry; network only to the selected backend. | None known. |
+| Runaway cost | Section 7.4: explicit `--paid` + `--budget`, preflight worst case, platform timeout, parallelism cap, ledger, no retries, cancellation. | Prices that changed since the table date; usage above requests; the table's age is shown by `doctor` and `pricing show`, the real amount by `reconcile`. |
 | Source file damage | Work on a copy; hash before and after; runner never saves. | None known. |
 | Path traversal via scene or object names in output paths | Output names are built from integers and config ids only; names from the file are never used in paths. | None known. |
 | Script injection in HTML reports | All strings from the `.blend` and logs are HTML-escaped; no external assets or scripts in reports. | None known. |
@@ -389,9 +389,9 @@ src/renderbench/
   __init__.py  __main__.py  cli.py
   blendfile.py        header parsing without Blender
   frames.py           frame ranges and stratified sampling
-  models.py           manifest/result/estimate dataclasses, (de)serialisation, schema version checks
+  models.py           schema names, JSON Schema loading, version checks
   schemas/            JSON Schema files (manifest, result, estimate)
-  config.py           presets, job file, flag merging
+  config.py           presets
   plan.py             configs, tasks, container groups
   execute.py          runs one group: writes tasks.json, starts Blender, parses events (used locally and inside the Modal container)
   gpumon.py           nvidia-smi sampler (absent on CPU and macOS)
@@ -402,7 +402,7 @@ src/renderbench/
   estimate.py         job estimate and interval
   quality.py          PSNR, SSIM, output checks
   redact.py           secret redaction
-  report/             json, csv, markdown, html writers
+  report.py           json, csv, markdown, html reports; compare
   backends/           base.py, local.py, modal_backend.py (imports modal lazily)
   blender_side/       runner.py, with the probe    (GPL-3.0-or-later, imports bpy)
   scenes/             one script per built-in scene  (GPL-3.0-or-later, imports bpy)

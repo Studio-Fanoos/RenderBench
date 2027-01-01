@@ -7,6 +7,7 @@ with ``allow_pickle=False``. Everything textual is redacted before it leaves thi
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -107,7 +108,41 @@ def _prepare_input(payload: dict, blender_cmd: list[str], work: Path) -> dict:
     code, timed_out, lines, _ = run_process(cmd, work, SCENE_BUILD_TIMEOUT_S)
     if code != 0 or timed_out or not target.exists():
         return {"scene_build_error": {"exit_code": code, "timed_out": timed_out, "log": lines[-50:]}}
-    return {"scene_build_s": round(time.monotonic() - t, 4)}
+    return {"scene_build_s": round(time.monotonic() - t, 4), "log": lines}
+
+
+def parse_events(lines: list[str]) -> list[dict]:
+    events = []
+    for line in lines:
+        if line.startswith(RUNNER_EVENT_PREFIX):
+            try:
+                events.append(json.loads(line[len(RUNNER_EVENT_PREFIX) :]))
+            except json.JSONDecodeError:
+                continue
+    return events
+
+
+def build_scene(name: str, blender_cmd: list[str]) -> dict:
+    """Generate a built-in scene. Returns plain data: the .blend bytes, events and redacted log."""
+    script = scene_script_path(name)
+    work = Path(tempfile.mkdtemp(prefix="rb-"))
+    redact = Redactor(work_dirs=[work])
+    try:
+        payload = {"input": {"builtin_scene": name}}
+        prep = _prepare_input(payload, blender_cmd, work)
+        err = prep.get("scene_build_error")
+        lines = [redact(x) for x in (err["log"] if err else prep.pop("log", []))]
+        target = work / "input.blend"
+        return {
+            "ok": err is None,
+            "blend": target.read_bytes() if err is None else None,
+            "events": parse_events(lines),
+            "log": "\n".join(lines),
+            "script_sha256": hashlib.sha256(script.read_bytes()).hexdigest(),
+            "scene_build_s": prep.get("scene_build_s"),
+        }
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def execute_group(payload: dict, blender_cmd: list[str], workdir: Path | None = None) -> dict:
@@ -118,6 +153,7 @@ def execute_group(payload: dict, blender_cmd: list[str], workdir: Path | None = 
     try:
         (work / "out").mkdir(exist_ok=True)
         prep = _prepare_input(payload, blender_cmd, work)
+        prep.pop("log", None)
         if "scene_build_error" in prep:
             err = prep["scene_build_error"]
             err["log"] = [redact(x) for x in err["log"]]
@@ -150,13 +186,7 @@ def execute_group(payload: dict, blender_cmd: list[str], workdir: Path | None = 
         with GpuSampler() as gpu:
             code, timed_out, lines, first_event_s = run_process(cmd, work, float(payload["timeout_s"]))
         lines = [redact(x) for x in lines]
-        events = []
-        for line in lines:
-            if line.startswith(RUNNER_EVENT_PREFIX):
-                try:
-                    events.append(json.loads(line[len(RUNNER_EVENT_PREFIX) :]))
-                except json.JSONDecodeError:
-                    continue
+        events = parse_events(lines)
         files = {}
         for task in spec["tasks"]:
             path = Path(task["output"])

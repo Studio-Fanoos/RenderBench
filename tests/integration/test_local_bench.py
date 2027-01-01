@@ -157,3 +157,68 @@ def test_deep_inspect(tmp_path, fake_blender, make_blend, capsys):
     assert main(["inspect", str(blend), "--deep", "--blender", str(fake_blender)]) == 0
     probe = json.loads(capsys.readouterr().out)
     assert probe["python_drivers"] == 1 and probe["missing_assets"][0]["file"] == "x.png"
+
+
+def test_reports_estimate_compare_and_reconcile(tmp_path, fake_blender, make_blend, capsys):
+    blend = make_blend(render_s=0.01)
+    code, run_dir, _, result = _run(
+        tmp_path,
+        fake_blender,
+        blend,
+        "--samples",
+        "16",
+        "--reference-samples",
+        "256",
+        "--frames-per-container",
+        "1",
+    )
+    assert code == 0
+    for name in ("report.html", "report.md", "results.csv"):
+        assert (run_dir / name).is_file()
+    assert "data:image/png;base64," in (run_dir / "report.html").read_text()  # heat map
+
+    est = tmp_path / "estimate.json"
+    assert main(["estimate", str(run_dir), "--frames", "1-450", "--parallel", "10", "-o", str(est)]) == 0
+    doc = json.loads(est.read_text())
+    jsonschema.validate(doc, json_schema("estimate"))
+    assert doc["method"]["n_frames"] == 3 and doc["method"]["n_overhead"] == 3
+    assert doc["job"]["frames_per_container"] == 45 and doc["cost_usd"] is None
+
+    ref = next(
+        c["config_id"]
+        for c in json.loads((run_dir / "manifest.json").read_text())["plan"]["configs"]
+        if c["role"] == "reference"
+    )
+    capsys.readouterr()
+    assert main(["compare", str(run_dir), str(run_dir), "--reference", f"{run_dir}:{ref}"]) == 0
+    table = capsys.readouterr().out
+    rows = [line for line in table.splitlines() if line.startswith(f"| {result['run_id']} |")]
+    assert len(rows) == 4 and "| inf |" in table  # two runs x two configs; reference vs itself
+
+    assert main(["report", str(run_dir), "--format", "md"]) == 0
+    assert "# RenderBench run" in capsys.readouterr().out
+    assert main(["reconcile", str(run_dir)]) == 0
+    assert "no billing data" in capsys.readouterr().out
+
+
+def test_estimate_needs_config_when_ambiguous(tmp_path, fake_blender, make_blend, capsys):
+    code, run_dir, _, _ = _run(tmp_path, fake_blender, make_blend(render_s=0.01), "--samples", "16,32")
+    assert code == 0
+    assert main(["estimate", str(run_dir), "--frames", "1-450"]) == 1
+    assert "pass --config" in capsys.readouterr().err
+
+
+def test_doctor_local(fake_blender, capsys, monkeypatch):
+    monkeypatch.setenv("HOME", "/home/someone")
+    assert main(["doctor", "--blender", str(fake_blender)]) == 0
+    out = capsys.readouterr().out
+    assert "Blender: found" in out and "tariff table modal-" in out
+    assert main(["doctor", "--blender", "/nonexistent/blender"]) == 1
+
+
+def test_doctor_modal_never_shows_credentials(capsys, monkeypatch, tmp_path):
+    monkeypatch.setenv("MODAL_TOKEN_ID", "ak-planted-id")
+    monkeypatch.setenv("MODAL_TOKEN_SECRET", "as-planted-secret")
+    main(["doctor", "--backend", "modal"])
+    out = capsys.readouterr().out
+    assert "planted" not in out and "Modal credentials: token environment variables present" in out
