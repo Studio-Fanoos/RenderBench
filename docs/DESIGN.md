@@ -468,7 +468,7 @@ All runs on 2027-01-01 with Blender 5.3.1 (pinned tarball), Modal SDK 1.7.1, GPU
 | # | Run (UTC) | Purpose | Worst case | Estimated | Billed | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 10:42 | first tiny render, `ceramic_mug` 270x480, 16 vs 64 spp, 1 frame | 0.2588 | 0.0068 | 0.0053 | ok |
-| 2 | 10:44 | network and input-size check (separate script, 0.25 cores), wrong setup | n/a | n/a | 0.0001 | containers could not load the function (its code was not in the image) and kept restarting; stopped after 13 minutes |
+| 2 | 10:44 | network and input-size check (separate script, 0.25 cores), wrong setup | n/a | n/a | 0.0001 | never returned (the function's code was not in the image); about 36 container-seconds billed; stopped after 13 minutes |
 | 3 | 10:57 | same, fixed (`serialized=True`): 1 MB and 64 MB inputs, 256 MiB | n/a | n/a | 0.0002 | network blocked; 64 MB input killed for memory, retried 8 times |
 | 4 | 11:01 | 64 MB input with 1 GiB | n/a | n/a | 0.00004 | arrived |
 | 5 | 11:03 | sweep `glass_bottle` 540x960, 16/32/48 vs 512 spp, 3 frames | 0.4976 | 0.0250 | 0.0252 | ok |
