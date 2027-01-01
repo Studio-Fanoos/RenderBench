@@ -276,6 +276,8 @@ The `loaded` event carries the probe data: Blender version, scene, render settin
 - Time limits: `startup_timeout=120` s for container start and `timeout` for execution, derived from the task timeout after the budget preflight (7.4); `retries=0`; `max_containers = --parallel`; `scaledown_window=2`, the documented minimum (modal.com/docs/guide/cold-start). Inside the function, RenderBench's own process timeout stops Blender before Modal's timeout, so the log of a hung render still comes back.
 - Image: `debian_slim` plus the official Blender Linux release for the requested version, downloaded from download.blender.org at image build time and checked against a pinned SHA-256 (5.3.1: `32949925325bb85ee4273ea4c05841aa7abad81c5549c1543409f6824bc182fe`, 405,880,728 bytes). Network is allowed during the build, never in the render function. No bpy wheel in v1.
 - Upload: only the `.blend` copy (or the name of a built-in scene, which the container generates itself), listed with size and hash before the run. Sent as a function argument. No local environment variables or secrets are sent.
+- Result: plain data returned by the call, kept below Modal's 2 MiB inline limit. A larger result would need a blob upload from the container, which `restrict_modal_access` forbids, and Modal refuses generators (which could stream it) with `allow_pickle=False`; both protections stay. Frames therefore come back in task order up to about 1.75 MiB per container group; later frames come back as size and SHA-256 with their timings (`output.checks.returned: false`) and an `output_limit` warning names them. Timings and costs stay complete; quality and compare use returned frames only. The log is capped to its last 64 KiB. Fewer frames per container or a lower resolution returns every frame. A single frame above the limit cannot be returned on Modal in v1.
+- Memory: Blender is stopped at 85% of the container's memory with a `memory_limit` error, because Modal retries an input whose container was killed for memory.
 - Timing: the container reports its body duration and the runner timings; `queue_and_cold_start = local_roundtrip − container_body`. This avoids comparing clocks across machines.
 - GPU metrics: `nvidia-smi --query-gpu=utilization.gpu,memory.used --format=csv,noheader,nounits -lms 500` runs inside the container during the render (Modal's GPU docs mention `nvidia-smi`).
 - Real cost: `modal.Workspace.from_context().billing.report(start=…, end=…, resolution="h", tag_names=["renderbench_run"])` (SDK 1.7; the older `modal.billing.workspace_billing_report` is deprecated there), filtered on the run's tag. Modal offers billing reports **only on Team and Enterprise plans** (modal.com/docs/guide/billing), reports full hours only, and the report is before credits. On other plans, or before the hour has closed, `reconcile` says so and the cost stays `estimated`.
@@ -311,7 +313,7 @@ billable_s = local_roundtrip + scaledown_window
 cost       = billable_s × (gpu_rate + cpu_cores × cpu_rate + memory_gib × memory_rate) × multiplier
 ```
 
-`local_roundtrip` includes time spent queueing for capacity, which Modal does not bill but which cannot be separated from container start from the outside. The estimate therefore leans high; `reconcile` shows the difference where billing data is available. The group cost is split over its tasks in proportion to their render time (kind `estimated`). Locally, cost is `none`.
+`local_roundtrip` includes time spent queueing for capacity, which Modal does not bill, and the container start, which Modal partly bills (section 18.2: 1 to 6 s per container beyond the time inside it). Neither can be separated reliably from the outside, so the estimate leans high, far high during a queue; `reconcile` shows the difference where billing data is available. The group cost is split over its tasks in proportion to their render time (kind `estimated`). Locally, cost is `none`.
 
 ### 8.3 Job estimate with interval
 
@@ -459,4 +461,68 @@ CLI, reports (HTML, Markdown, CSV, JSON), config and schemas use only the standa
 
 ## 18. Verification log (phase 2)
 
-Filled in during phase 2; see the end of this document.
+All runs on 2027-01-01 with Blender 5.3.1 (pinned tarball), Modal SDK 1.7.1, GPU T4, 4 cores and 8 GiB per container, through `renderbench bench --backend modal --paid --budget 0.50` unless noted. Costs: RenderBench's estimate, and Modal's billing report (`reconcile`, before credits) once the hour had closed.
+
+### 18.1 Runs
+
+| # | Run (UTC) | Purpose | Worst case | Estimated | Billed | Outcome |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 10:42 | first tiny render, `ceramic_mug` 270x480, 16 vs 64 spp, 1 frame | 0.2588 | 0.0068 | 0.0053 | ok |
+| 2 | 10:44 | network and input-size check (separate script, 0.25 cores), wrong setup | n/a | n/a | 0.0001 | containers could not load the function (its code was not in the image) and kept restarting; stopped after 13 minutes |
+| 3 | 10:57 | same, fixed (`serialized=True`): 1 MB and 64 MB inputs, 256 MiB | n/a | n/a | 0.0002 | network blocked; 64 MB input killed for memory, retried 8 times |
+| 4 | 11:01 | 64 MB input with 1 GiB | n/a | n/a | 0.00004 | arrived |
+| 5 | 11:03 | sweep `glass_bottle` 540x960, 16/32/48 vs 512 spp, 3 frames | 0.4976 | 0.0250 | 0.0252 | ok |
+| 6 | 11:04 | sweep `ceramic_mug`, same | 0.4976 | 0.0244 | 0.0185 | ok |
+| 7 | 11:05 | sweep `cardboard_box`, same | 0.4976 | 0.0564 | 0.0201 | ok |
+| 8 | 11:06 | low samples `glass_bottle`, 1/2/4/8 vs 512 spp | 0.4980 | 0.0430 | 0.0194 | ok |
+| 9 | 11:07 | low samples `cardboard_box`, same | 0.4980 | 0.0678 | 0.0176 | ok |
+| 10 | 11:09 | repeat: `glass_bottle` 48 spp twice in fresh containers, vs 512 | 0.4997 | 0.0474 | 0.0154 | ok |
+| 11 | 11:10 | 450-frame trial, step 1: 6 sampled frames in 3 containers, 216x384, 16 spp | 0.4991 | 0.0566 | 0.0053 | ok |
+| 12 | 11:12 | step 2: all 450 frames, 3 containers of 150, `--timeout 2.8` | 0.4988 | 0.0908 | 0.0868 | rendered, but results lost (AuthError 401, see 18.2) |
+| 13 | 11:17 | step 2 retried twice with a generator | 0.4988 | 0 | 0 | refused by the SDK before anything started |
+| 14 | 11:21 | step 2 with the output limit (18.2) | 0.4988 | 0.0921 | 0.0866 | 450/450 ok, 73 frames returned |
+
+Total: estimated 0.51 USD, billed 0.30 USD (limit for the phase: 2.00 USD, 0.50 per run). Afterwards `modal app list` showed only these `renderbench-*` apps, all stopped.
+
+### 18.2 Items that were marked (verify)
+
+| Item | Outcome |
+| --- | --- |
+| `scaledown_window=2` is accepted | Confirmed (every run). |
+| Input size limits | 1 MB and 64 MB plain-bytes inputs arrived (64 MB took 37 s, mostly upload). The upper limit was not determined. |
+| `nvidia-smi` in Modal GPU containers | Confirmed: available on T4 (8 samples in a 14 s container). |
+| `block_network=True` | Confirmed: no route to 1.1.1.1 and no DNS from inside the function. |
+| `serialized=True` with `allow_pickle=False` | Confirmed: works; inputs and results are plain data. |
+| Billing report on the account's plan | Confirmed: `Workspace.billing.report` returns hourly rows per app with the run's tag and cost per resource (CPU, memory, GPU, network egress). |
+| Modal bills usage above the request | Not observed for render containers: in the hour with a cached image, billed CPU was 4 cores times the billed GPU time in every run. The extra CPU in run 1 is the image build (below). |
+| Modal bills the container start we observe | Partly. Waiting for capacity is not billed: in run 11 each container waited 67 to 95 s and 8 s of GPU time was billed per container. Part of the start is billed: billed GPU time was 1 to 6 s per container more than the time measured inside the container. RenderBench's estimate counts the whole round trip plus 2 s; without a queue (runs 1, 5, 6, 12, 14) that was between 0.7% under and 32% over the bill, with a queue far over (run 11: 0.0566 estimated, 0.0053 billed). The round trip stays the basis: the time inside the container plus 2 s would have been under the bill in 3 of 10 runs, and the ledger must not undercount. |
+| Image builds are billed | Yes, to the app, as CPU: run 1, the only run that built the image, was billed about 128 core-seconds more than 4 cores times its GPU time (0.0017 USD, within the 0.02 USD allowance); runs with the cached image show no such excess. Build time was about a minute (app created 10:42:28, run finished 10:43:58). |
+| FLIP licence | Not applicable: FLIP was cut from v1. |
+
+### 18.3 Found in the real runs, not foreseen in the design
+
+- **Result size.** With `restrict_modal_access`, a function result above Modal's 2 MiB inline limit fails (the blob upload gets AuthError 401), after the work was done and billed (run 12). Generators cannot stream it with `allow_pickle=False`, and Modal also refuses `retries` on generators. RenderBench now keeps results below the limit and withholds later frames (section 7.3).
+- **Retries despite `retries=0`.** An input whose container was killed for memory was retried 8 times (run 3). RenderBench stops Blender at 85% of the container memory so this does not happen in normal runs (section 7.4).
+- **Network egress** is billed (0.00005 USD in run 1); the tariff table does not include it.
+- **Container start** (round trip minus the time inside the container) was 5 to 9 s in runs 1, 5, 6 and 14, and 39 to 95 s in runs 7 to 11, between 11:05 and 11:12 UTC (waiting for capacity; not billed, see 18.2).
+- **Warm-up.** On T4 with OptiX the warm-up render took 1.8 to 2.2 s and the first measured frame was still about 1.0 to 1.3 s slower than the rest: counted as container overhead, as designed.
+- **Reproducibility.** The same config in two fresh containers gave images that were not bitwise identical but nearly so: PSNR 92.5 dB between the repeats (run 10).
+
+### 18.4 Thresholds (SSIM 0.98, PSNR 38 dB)
+
+Minimum over 3 sampled frames against 512 spp, 540x960, OpenImageDenoise on (the scenes' setting):
+
+| Scene | 1 spp | 2 spp | 4 spp | 8 spp | 16 spp | 32 spp | 48 spp |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `glass_bottle` SSIM / PSNR | 0.9856 / 35.98 | 0.9894 / 38.02 | 0.9923 / 39.95 | 0.9946 / 42.03 | 0.9963 / 43.93 | 0.9972 / 45.31 | 0.9975 / 46.18 |
+| `cardboard_box` | 0.9972 / 49.22 | 0.9984 / 52.73 | 0.9988 / 54.65 | 0.9991 / 55.78 | 0.9993 / 57.32 | 0.9994 / 58.47 | 0.9995 / 58.96 |
+| `ceramic_mug` | | | | | 0.9989 / 49.69 | 0.9991 / 50.08 | 0.9992 / 51.41 |
+
+With denoising, the starting values accept almost everything: only 1 spp on `glass_bottle` fails, on PSNR; SSIM 0.98 never decided. So on denoised product shots these thresholds mean "no gross error", not "looks the same". The values stay as defaults (the project lead's decision); the report prints them next to every verdict, and users who need a visual match should set stricter ones. Three scenes at half resolution are too few to choose better defaults.
+
+### 18.5 The 450-frame trial
+
+Step 1 sampled 6 frames in 3 containers; `renderbench estimate --frames 1-450 --parallel 3` then gave, with at least 90% joint coverage under its assumptions: billable 654 s [487, 821], wall time 216 s [160, 272], cost 0.14 USD [0.11, 0.18]. Step 2 rendered all 450 frames in 3 containers: billable 418 s, wall time 140 s, estimated cost 0.092 USD (billed 0.0866 USD).
+
+**The interval did not cover the outcome.** Time per frame was close (0.92 s sampled, 0.83 s in the full run); the miss came from container start: 67 to 95 s per container in step 1 (waiting for capacity), 7 to 9 s in step 2. The estimate assumes no queueing for capacity, and step 1 broke that assumption without RenderBench noticing. One trial proves nothing about coverage in either direction; this one shows that a sample run during a capacity queue makes the estimate too high.
+

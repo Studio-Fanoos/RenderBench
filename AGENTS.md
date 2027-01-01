@@ -23,8 +23,14 @@ Done:
   backend, budget preflight and ledger, estimate, quality metrics, reports, compare, reconcile,
   doctor, Modal adapter tested against a fake Modal, three built-in scenes, CI (Linux, macOS,
   Windows without Blender; Linux with real Blender 5.3.1 on CPU).
-- Step 6 (real Modal runs): see DESIGN.md section 18 for every run, its cost and the verified items.
+- Step 6 (real Modal runs, 2027-01-01): 14 runs on T4, 0.30 USD billed in total. DESIGN.md section 18
+  has every run, its cost, the verified items and what differed from the design (2 MiB result
+  limit with restrict_modal_access, retries after memory kills, billing of builds and starts).
 
 Open:
 - Nothing is published: private repo, no release, no PyPI.
-- Scene manifests are built by CI (artifact `scene-manifests`) and not yet committed.
+- Scene manifests: rebuild with the CI artifact `scene-manifests` whenever `scenes/build.py` changes.
+- Not tested for real: `scenes build --backend modal`, GPUs other than T4, uploading a user .blend
+  to Modal, local GPU renders with real Blender.
+- The estimate counts capacity queueing as billable; a sample run during a queue overestimates
+  (section 18.5). Improving that needs more trials, not one.
