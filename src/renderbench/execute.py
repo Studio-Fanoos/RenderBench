@@ -24,7 +24,7 @@ from renderbench.backends.base import BLENDER_SAFE_ARGS, RUNNER_EVENT_PREFIX
 from renderbench.gpumon import GpuSampler
 from renderbench.redact import Redactor, safe_child_env
 
-SCENE_BUILD_TIMEOUT_S = 300
+SCENE_BUILD_TIMEOUT_S = 60.0
 
 
 def runner_path() -> Path:

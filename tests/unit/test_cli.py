@@ -87,7 +87,15 @@ def test_bench_bad_frames_is_refused(tmp_path):
     assert main(["bench", str(p), "--frames", "9-1"]) == EXIT_REFUSED
 
 
-def test_bench_not_implemented_yet_after_gate(tmp_path):
+def test_paid_modal_run_never_starts_without_confirmation(tmp_path, monkeypatch, capsys):
+    from renderbench.backends import modal_backend
+
+    def no_gateway(*a, **k):
+        raise AssertionError("Modal must not be contacted")
+
+    monkeypatch.setattr(modal_backend, "GATEWAY", no_gateway)
+    monkeypatch.setattr("sys.stdin.isatty", lambda: False)
     p = tmp_path / "s.blend"
     p.write_bytes(b"BLENDER-v405")
-    assert main(["bench", str(p), "--backend", "modal", "--paid", "--budget", "0.5"]) == EXIT_ERROR
+    assert main(["bench", str(p), "--backend", "modal", "--paid", "--budget", "0.5"]) == EXIT_REFUSED
+    assert "--yes" in capsys.readouterr().err

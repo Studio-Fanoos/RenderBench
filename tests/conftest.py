@@ -32,3 +32,21 @@ def make_blend(tmp_path: Path):
         return path
 
     return _make
+
+
+class _NoModal:
+    """Default Modal gateway in tests: any attempt to reach Modal fails loudly."""
+
+    def __init__(self, *args, **kwargs):
+        raise AssertionError("a test tried to reach Modal; use tests/fakes/fake_modal.FakeGateway")
+
+    @staticmethod
+    def billing_rows(start, end):
+        raise AssertionError("a test tried to read Modal billing")
+
+
+@pytest.fixture(autouse=True)
+def _never_reach_modal(monkeypatch):
+    from renderbench.backends import modal_backend
+
+    monkeypatch.setattr(modal_backend, "GATEWAY", _NoModal)

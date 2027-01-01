@@ -14,7 +14,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-from renderbench.execute import execute_group
+from renderbench.execute import build_scene, execute_group
 
 PLATFORM_DEFAULTS = {
     "darwin": ["/Applications/Blender.app/Contents/MacOS/Blender"],
@@ -63,3 +63,19 @@ class LocalBackend:
 
     def cancel(self) -> None:
         """Nothing to cancel: groups run in the foreground and stop with the process."""
+
+
+class LocalScenes:
+    """Builds built-in scenes with a local Blender; same interface as the Modal gateway."""
+
+    def __init__(self, blender_cmd: list[str]):
+        self.blender_cmd = blender_cmd
+
+    def __enter__(self) -> LocalScenes:
+        return self
+
+    def __exit__(self, *exc) -> None:
+        return None
+
+    def build_scene(self, name: str) -> dict:
+        return build_scene(name, self.blender_cmd)

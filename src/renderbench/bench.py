@@ -24,7 +24,7 @@ from renderbench.quality import check_output, load_rgba, psnr, ssim
 from renderbench.redact import Redactor
 
 EXIT_OK, EXIT_BUDGET, EXIT_CHECKS = 0, 3, 4
-STARTUP_ALLOWANCE_S = 120.0
+STARTUP_ALLOWANCE_S = 90.0  # Blender start and opening the file, inside the group timeout
 PACK_ADVICE = (
     "Only the .blend itself is used. In Blender: File > External Data > Pack Resources "
     "(and Make Local for linked libraries), save, and run again."
@@ -467,6 +467,7 @@ def run(
         min_ssim=min_ssim,
         min_psnr=min_psnr,
     )
+    result["finished_at"] = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     write_json(run_dir / "result.json", result)
     write_reports(run_dir)
     return result, code

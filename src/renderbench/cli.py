@@ -162,6 +162,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
 
 def cmd_scenes(args: argparse.Namespace) -> int:
+    from renderbench.bench import new_run_id, scene_manifest
     from renderbench.scenes import SCENES
 
     if args.action == "list":
@@ -176,32 +177,36 @@ def cmd_scenes(args: argparse.Namespace) -> int:
         print(f"error: unknown scene; known: {', '.join(SCENES)}", file=sys.stderr)
         return EXIT_REFUSED
     if args.backend == "modal":
-        return _not_implemented(args)
-    from renderbench.backends.local import BlenderNotFound, resolve_blender
-    from renderbench.bench import scene_manifest
-    from renderbench.execute import build_scene
+        from renderbench.backends import modal_backend as mb
+        from renderbench.report import IMAGE_BUILD
 
-    try:
-        cmd = resolve_blender(args.blender)
-    except BlenderNotFound as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return EXIT_ERROR
+        print(f"Modal: one CPU container per scene, billed at CPU and memory rates. {IMAGE_BUILD}")
+        gateway = mb.GATEWAY(new_run_id(), mb.DEFAULT_BLENDER, {}, 1, scene_build=True)
+    else:
+        from renderbench.backends.local import BlenderNotFound, LocalScenes, resolve_blender
+
+        try:
+            gateway = LocalScenes(resolve_blender(args.blender))
+        except BlenderNotFound as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return EXIT_ERROR
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     code = EXIT_OK
-    for name in names:
-        raw = build_scene(name, cmd)
-        if not raw["ok"]:
-            print(f"{name}: build failed\n{raw['log'][-2000:]}", file=sys.stderr)
-            code = EXIT_CHECKS
-            continue
-        (out / f"{name}.blend").write_bytes(raw["blend"])
-        doc = scene_manifest(name, raw)
-        (out / f"{name}.scene.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-        print(
-            f"{name}: {doc['objects']} objects, {doc['materials']} materials, "
-            f"sha256 {doc['blend_sha256'][:16]}..."
-        )
+    with gateway as gw:
+        for name in names:
+            raw = gw.build_scene(name)
+            if not raw["ok"]:
+                print(f"{name}: build failed\n{raw['log'][-2000:]}", file=sys.stderr)
+                code = EXIT_CHECKS
+                continue
+            (out / f"{name}.blend").write_bytes(raw["blend"])
+            doc = scene_manifest(name, raw)
+            (out / f"{name}.scene.json").write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
+            print(
+                f"{name}: {doc['objects']} objects, {doc['materials']} materials, "
+                f"sha256 {doc['blend_sha256'][:16]}..."
+            )
     return code
 
 
@@ -312,7 +317,7 @@ def cmd_reconcile(args: argparse.Namespace) -> int:
         return EXIT_OK
     from renderbench.backends.modal_backend import billed_cost
 
-    amount, note = billed_cost(manifest)
+    amount, note = billed_cost(manifest, result)
     if amount is None:
         print(f"billed cost not available: {note}; cost stays estimated")
         return EXIT_OK
@@ -402,7 +407,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
         print(f"refused: {gate.reason}", file=sys.stderr)
         return EXIT_REFUSED
     if args.backend == "modal":
-        return _not_implemented(args)
+        return _bench_modal(args, plan, gate, path, header, builtin)
 
     task_timeout = args.timeout or 600.0
     run_id = bench.new_run_id()
@@ -432,6 +437,107 @@ def cmd_bench(args: argparse.Namespace) -> int:
         plan, manifest, backend, payloads, run_dir, path, min_ssim=args.min_ssim, min_psnr=args.min_psnr
     )
     bench.print_summary(result, run_dir)
+    return code
+
+
+def _bench_modal(args, plan, gate, path, header, builtin) -> int:
+    """Plan, preflight, confirm and run on Modal (DESIGN.md sections 7.3 and 7.4)."""
+    from decimal import Decimal
+
+    from renderbench import bench
+    from renderbench.backends import modal_backend as mb
+    from renderbench.budget import Ledger, preflight
+    from renderbench.report import GUARANTEE, IMAGE_BUILD
+
+    version = args.blender_version or mb.DEFAULT_BLENDER
+    if version not in mb.PINNED_BLENDER:
+        known = ", ".join(mb.PINNED_BLENDER)
+        print(f"refused: no pinned tarball hash for Blender {version}; known: {known}", file=sys.stderr)
+        return EXIT_REFUSED
+    try:
+        table = load_bundled(provider="modal")
+        costs = mb.group_costs(plan, table, builtin is not None)
+    except PricingError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    requested = args.timeout or 600.0
+    budget = gate.budget_usd
+    pf = preflight(costs, budget if budget is not None else Decimal("1e9"), requested)
+    run_id = bench.new_run_id()
+    source = bench.source_info(path, header, builtin, args.scene_name)
+    uploads = []
+    if path is not None:
+        uploads.append({"name": path.name, "size_bytes": source["size_bytes"], "sha256": source["sha256"]})
+    backend_info = {
+        "name": "modal",
+        "gpu": ",".join(sorted({c.gpu or "none" for c in plan.configs})),
+        "cpu_cores": mb.CPU_CORES,
+        "memory_gib": mb.MEMORY_MIB / 1024,
+        "region": None,
+        "blender_version": version,
+        "image": mb.image_info(version),
+        "startup_timeout_s": mb.STARTUP_TIMEOUT_S,
+        "scaledown_s": mb.SCALEDOWN_S,
+    }
+    limits = {
+        "paid": budget is not None and not args.dry_run,
+        "budget_usd": str(budget) if budget is not None else None,
+        "max_parallel": args.parallel,
+        "task_timeout_s": pf.task_timeout_s,
+        "retries": 0,
+    }
+    pricing = {"table_id": table.id, "retrieved": table.retrieved.isoformat(), "source": table.source}
+    manifest = bench.build_manifest(run_id, plan, source, backend_info, limits, pricing, uploads)
+    notes = [IMAGE_BUILD, GUARANTEE]
+    if builtin:
+        notes.append(f"built-in scene {builtin}: generated inside the container, nothing is uploaded")
+    if pf.lowered:
+        notes.append(
+            f"task timeout lowered from {requested:.0f} s to {pf.task_timeout_s:.0f} s to fit the budget"
+        )
+    if table.is_stale():
+        notes.append(f"tariff table {table.id} is older than 60 days")
+    bench.print_plan(plan, manifest, str(pf.worst_total_usd) if pf.ok else None, notes)
+    if budget is not None and not pf.ok:
+        print(f"refused: {pf.reason}", file=sys.stderr)
+        return EXIT_REFUSED
+    if args.dry_run:
+        print("dry run: nothing was submitted")
+        return EXIT_OK
+    if not args.yes:
+        if not sys.stdin.isatty():
+            print("refused: paid run without a terminal; add --yes after checking the plan", file=sys.stderr)
+            return EXIT_REFUSED
+        if input(f"Spend up to {pf.worst_total_usd} USD on Modal? [y/N] ").strip().lower() != "y":
+            print("cancelled")
+            return EXIT_REFUSED
+    timeouts = {c.gpu: 0.0 for c in plan.configs}
+    for g in costs:
+        gpu = plan.group_config(g.index).gpu
+        timeouts[gpu] = max(timeouts[gpu], g.timeout_s(pf.task_timeout_s))
+    cost_fn = mb.cost_function(table)
+    ledger = Ledger(
+        budget,
+        pf.worst_by_group,
+        lambda i, rt: Decimal(cost_fn(plan.group_config(i), rt)["amount_usd"]),
+    )
+    backend = mb.ModalBackend(mb.GATEWAY(run_id, version, timeouts, args.parallel), args.parallel)
+    payloads = _payloads(plan, path, header, builtin, args, pf.task_timeout_s)
+    run_dir = Path(args.out) / run_id
+    result, code = bench.run(
+        plan,
+        manifest,
+        backend,
+        payloads,
+        run_dir,
+        path,
+        guard=ledger,
+        cost_fn=cost_fn,
+        min_ssim=args.min_ssim,
+        min_psnr=args.min_psnr,
+    )
+    bench.print_summary(result, run_dir)
+    print(f"estimated spend incl. image build allowance: {ledger.spent} USD of {budget} USD")
     return code
 
 
