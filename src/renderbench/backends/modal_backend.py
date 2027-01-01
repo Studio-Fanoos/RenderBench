@@ -34,7 +34,12 @@ CPU_CORES = 4.0  # request = limit, so the billed amount is known in advance
 MEMORY_MIB = 8192
 STARTUP_TIMEOUT_S = 120.0
 SCALEDOWN_S = 2.0  # documented minimum
-TRANSFER_MARGIN_S = 20.0  # inside the function, outside Blender: writing inputs, reading outputs
+TRANSFER_MARGIN_S = 20.0
+# What Blender needs in background mode; the same list the CI job uses with real Blender.
+SYSTEM_PACKAGES = (
+    "libx11-6", "libxi6", "libxxf86vm1", "libxfixes3", "libxrender1", "libxkbcommon0",
+    "libsm6", "libice6", "libgl1", "libegl1", "xz-utils", "curl",
+)  # fmt: skip  # inside the function, outside Blender: writing inputs, reading outputs
 # must match the caller's Python: the function is sent with serialized=True
 PYTHON_VERSION = f"{sys.version_info.major}.{sys.version_info.minor}"
 
@@ -119,7 +124,7 @@ class ModalGateway:
         url, sha = PINNED_BLENDER[self.blender_version]
         return (
             modal.Image.debian_slim(python_version=PYTHON_VERSION)
-            .apt_install("xorg", "libxkbcommon0", "xz-utils", "curl")
+            .apt_install(*SYSTEM_PACKAGES)
             .run_commands(
                 f"curl -fsSL -o /tmp/blender.tar.xz {url}",
                 f"echo '{sha}  /tmp/blender.tar.xz' | sha256sum -c -",

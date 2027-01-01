@@ -55,13 +55,14 @@ def test_normal_run_produces_valid_documents(tmp_path, fake_blender, make_blend)
 
 
 def test_first_frame_excess_is_container_overhead(tmp_path, fake_blender, make_blend):
-    blend = make_blend(render_s=0.02, warmup_extra_s=0.15)
+    # margins are wide because sleep jitter on shared CI runners reaches ~0.2 s
+    blend = make_blend(render_s=0.02, warmup_extra_s=0.8)
     code, _, _, result = _run(tmp_path, fake_blender, blend)
     assert code == 0
     group = result["groups"][0]
-    assert group["timings_s"]["first_frame_excess"] >= 0.1
+    assert group["timings_s"]["first_frame_excess"] >= 0.4
     renders = [t["timings_s"]["render"] for t in result["tasks"]]
-    assert max(renders) < 0.1  # per-frame times do not include the excess
+    assert max(renders) < 0.4  # per-frame times do not include the excess
 
 
 def test_quality_against_reference(tmp_path, fake_blender, make_blend):
