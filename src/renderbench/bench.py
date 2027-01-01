@@ -137,6 +137,7 @@ def scene_manifest(name: str, raw: dict) -> dict:
         "frame_start": ev.get("frame_start"),
         "frame_end": ev.get("frame_end"),
         "fps": ev.get("fps"),
+        "turntable_deg_at_halfway": ev.get("turntable_deg_at_halfway"),
         "render": ev.get("render"),
         "blend_sha256": hashlib.sha256(blend).hexdigest(),
         "blend_size_bytes": len(blend),

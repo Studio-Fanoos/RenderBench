@@ -229,6 +229,7 @@ def test_builtin_scene_build_and_bench(tmp_path, fake_blender, capsys):
     assert main(["scenes", "build", "all", "--out", str(out), "--blender", str(fake_blender)]) == 0
     doc = json.loads((out / "glass_bottle.scene.json").read_text(encoding="utf-8"))
     assert doc["scene"] == "glass_bottle" and doc["license"] == "CC0-1.0" and doc["fps"] == 30
+    assert doc["turntable_deg_at_halfway"] == 180.0
     assert (out / "glass_bottle.blend").read_bytes().startswith(b"BLENDER")
     runs = tmp_path / "runs"
     code = main(
