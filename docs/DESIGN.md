@@ -1,6 +1,6 @@
 # RenderBench design
 
-Status: phase 2, 2027-01-01. Schema version described here: 1.0.
+Status: phase 3, 2027-01-01. Schema version described here: 1.0.
 Items marked **(verify)** in phase 1 were checked in phase 2; section 18 records the outcome of each.
 
 ## 1. What RenderBench is
@@ -78,9 +78,9 @@ Indie developers, 3D generalists and small studios who render with Blender Cycle
 Entry point `renderbench` (also `python -m renderbench`). Standard library `argparse`, no CLI framework.
 
 ```text
-renderbench version
+renderbench version          (also renderbench --version)
 renderbench doctor   [--backend local|modal] [--blender PATH]
-renderbench inspect  SCENE.blend [--deep] [--blender PATH]
+renderbench inspect  SCENE.blend [--deep] [--blender PATH] [--json]
 renderbench scenes   list | build NAME|all --out DIR [--backend local|modal] [--blender PATH]
                      [--paid --budget USD [--yes]]   (required with --backend modal)
 renderbench bench    SCENE.blend | --scene NAME   [options]

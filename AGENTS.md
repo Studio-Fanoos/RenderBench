@@ -16,21 +16,28 @@ Notes for coding agents and contributors working on RenderBench.
 - Tariff tables are never edited after publication; a price change is a new dated file.
 - Run `uv run pytest` and `uv run ruff check . && uv run ruff format --check .` before committing.
 
-## Status (2027-01-01, phase 2)
+## Status (2027-01-01, phase 3)
 
 Done:
-- Phase 1: design and skeleton. Phase 2 steps 1 to 5: runner contract with a fake Blender, local
-  backend, budget preflight and ledger, estimate, quality metrics, reports, compare, reconcile,
-  doctor, Modal adapter tested against a fake Modal, three built-in scenes, CI (Linux, macOS,
-  Windows without Blender; Linux with real Blender 5.3.1 on CPU).
-- Step 6 (real Modal runs, 2027-01-01): 14 runs on T4, 0.30 USD billed in total. DESIGN.md section 18
-  has every run, its cost, the verified items and what differed from the design (2 MiB result
-  limit with restrict_modal_access, retries after memory kills, billing of builds and starts).
+- Phase 1: design and skeleton. Phase 2: runner contract with a fake Blender, local backend, budget
+  preflight and ledger, estimate, quality metrics, reports, compare, reconcile, doctor, Modal adapter
+  tested against a fake Modal, three built-in scenes, CI (Linux, macOS, Windows without Blender;
+  Linux with real Blender 5.3.1 on CPU), 14 real Modal runs on T4 (0.30 USD billed).
+- Phase 3: the estimate separates cost (time in the container plus a billed-start range) from wall
+  time (with queue warnings); `scenes build --backend modal` has the same `--paid --budget` gate as
+  `bench`; the reports open with the answer, and the HTML shows renders next to the reference with a
+  calm difference map and a cost-versus-quality chart (checked at 1280 and 390 px, light and dark);
+  README, CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CHANGELOG, issue forms and a PR template; CI
+  builds the wheel and sdist, checks both licences and runs the quickstart from a clean install on
+  three systems; a manual-only release workflow that only builds; `docs/example` from a real run;
+  runs 15 to 18 on Modal (DESIGN.md section 18).
 
 Open:
-- Nothing is published: private repo, no release, no PyPI.
+- Nothing is published: private repo, no tag, no release, no PyPI. Drafts for posts live outside
+  the repo and wait for the maintainer.
+- Before going public: enable private vulnerability reporting (SECURITY.md points to it) and put a
+  reporting contact in CODE_OF_CONDUCT.md if the organisation profile has none.
 - Scene manifests: rebuild with the CI artifact `scene-manifests` whenever `scenes/build.py` changes.
-- Not tested for real: `scenes build --backend modal`, GPUs other than T4, uploading a user .blend
-  to Modal, local GPU renders with real Blender.
-- The estimate counts capacity queueing as billable; a sample run during a queue overestimates
-  (section 18.5). Improving that needs more trials, not one.
+- Not tested for real: GPUs other than T4, local GPU renders with real Blender.
+- The estimate has two full-job trials (DESIGN.md 18.5 to 18.7); wall time missed in both because
+  the sample runs waited for capacity. More trials are needed before claiming coverage.

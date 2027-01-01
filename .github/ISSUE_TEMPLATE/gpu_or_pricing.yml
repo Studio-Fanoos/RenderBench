@@ -1,0 +1,38 @@
+name: New GPU or price table
+description: Add a GPU type, or report that a tariff table is out of date.
+labels: [pricing]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Tariff tables are dated and never edited after publication; a price change becomes a new file
+        in `src/renderbench/data/pricing/`. Please give sources we can open ourselves.
+  - type: input
+    id: provider
+    attributes:
+      label: Provider and GPU type (for example Modal L4)
+    validations:
+      required: true
+  - type: textarea
+    id: prices
+    attributes:
+      label: Prices per second or per hour (GPU, CPU core, memory) and any surcharges
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source URL
+    validations:
+      required: true
+  - type: input
+    id: date
+    attributes:
+      label: Date you read it (YYYY-MM-DD)
+    validations:
+      required: true
+  - type: textarea
+    id: measured
+    attributes:
+      label: Measured run on this GPU (optional)
+      description: A manifest.json and result.json from a small run help a lot, with the billed amount from reconcile if you have it.

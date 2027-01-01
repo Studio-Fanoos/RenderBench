@@ -1,0 +1,909 @@
+{
+  "schema": "renderbench/result",
+  "schema_version": "1.0",
+  "run_id": "2027-01-01T123144Z-0778",
+  "status": "completed",
+  "stop_reason": null,
+  "groups": [
+    {
+      "group": 0,
+      "config_id": "cfg-6241df",
+      "tasks": [
+        0,
+        1
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 7.5851,
+        "blender_start": 2.3662,
+        "scene_load": 0.0075,
+        "warmup_render": 3.4628,
+        "first_frame_excess": 0.9426,
+        "container_body": 11.592,
+        "local_roundtrip": 19.1771
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.066,
+        "util_max": 0.7,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.1122
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.004662",
+        "billable_s": {
+          "container": 21.177
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "group": 1,
+      "config_id": "cfg-6241df",
+      "tasks": [
+        2,
+        3
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 6.5227,
+        "blender_start": 2.1045,
+        "scene_load": 0.0074,
+        "warmup_render": 3.8412,
+        "first_frame_excess": 1.2854,
+        "container_body": 11.5762,
+        "local_roundtrip": 18.0989
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.043,
+        "util_max": 0.34,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.1018
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.004425",
+        "billable_s": {
+          "container": 20.099
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "group": 2,
+      "config_id": "cfg-f244ce",
+      "tasks": [
+        4,
+        5
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 8.4271,
+        "blender_start": 2.1519,
+        "scene_load": 0.0077,
+        "warmup_render": 3.862,
+        "first_frame_excess": 1.0064,
+        "container_body": 12.5925,
+        "local_roundtrip": 21.0196
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 25,
+        "util_mean": 0.157,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.1052
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.005068",
+        "billable_s": {
+          "container": 23.02
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "group": 3,
+      "config_id": "cfg-f244ce",
+      "tasks": [
+        6,
+        7
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 6.9385,
+        "blender_start": 2.0501,
+        "scene_load": 0.0076,
+        "warmup_render": 3.8368,
+        "first_frame_excess": 1.0462,
+        "container_body": 12.0919,
+        "local_roundtrip": 19.0304
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 24,
+        "util_mean": 0.09,
+        "util_max": 0.75,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.0986
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.004630",
+        "billable_s": {
+          "container": 21.03
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "group": 4,
+      "config_id": "cfg-2c25b8",
+      "tasks": [
+        8,
+        9
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 7.4669,
+        "blender_start": 2.0812,
+        "scene_load": 0.0074,
+        "warmup_render": 5.7104,
+        "first_frame_excess": 1.133,
+        "container_body": 18.0943,
+        "local_roundtrip": 25.5612
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 36,
+        "util_mean": 0.421,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.1078
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.006068",
+        "billable_s": {
+          "container": 27.561
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "group": 5,
+      "config_id": "cfg-2c25b8",
+      "tasks": [
+        10,
+        11
+      ],
+      "cold": true,
+      "exit_code": 0,
+      "error": null,
+      "error_message": null,
+      "timings_s": {
+        "queue_and_cold_start": 7.4545,
+        "blender_start": 2.0144,
+        "scene_load": 0.0072,
+        "warmup_render": 5.7069,
+        "first_frame_excess": 1.1933,
+        "container_body": 17.5947,
+        "local_roundtrip": 25.0492
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 35,
+        "util_mean": 0.406,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "device": {
+        "compute_type": "OPTIX",
+        "device": "GPU",
+        "devices": [
+          "Tesla T4"
+        ],
+        "event": "device",
+        "t": 0.1099
+      },
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.005955",
+        "billable_s": {
+          "container": 27.049
+        },
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": 0,
+      "config_id": "cfg-6241df",
+      "frame": 109,
+      "repeat": 1,
+      "group": 0,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.5202,
+        "save": 0.218
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.066,
+        "util_max": 0.7,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-6241df/f00109_r1.png",
+        "sha256": "7c16947beca981b04d97ff347dd2898fed8cc2f0ee67ae18e503aaf03eaa725c",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002245",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 1,
+      "config_id": "cfg-6241df",
+      "frame": 162,
+      "repeat": 1,
+      "group": 0,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.7138,
+        "save": 0.0563
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.066,
+        "util_max": 0.7,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-6241df/f00162_r1.png",
+        "sha256": "fd2ead101945926ebb7510ec57b7847905f3c5e04cc9bf1c908c5697571468b2",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002417",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 2,
+      "config_id": "cfg-6241df",
+      "frame": 323,
+      "repeat": 1,
+      "group": 1,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.5558,
+        "save": 0.2171
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.043,
+        "util_max": 0.34,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-6241df/f00323_r1.png",
+        "sha256": "17e7efc3547dcb082a0895ac48c2556e89ee93ee05c4927acc50691a136bed0f",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002221",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 3,
+      "config_id": "cfg-6241df",
+      "frame": 391,
+      "repeat": 1,
+      "group": 1,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.5369,
+        "save": 0.0562
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 23,
+        "util_mean": 0.043,
+        "util_max": 0.34,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-6241df/f00391_r1.png",
+        "sha256": "fd6a195bc2631314b4661e3f8a9a883a001585f895799995e70641d7b190108c",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002204",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 4,
+      "config_id": "cfg-f244ce",
+      "frame": 109,
+      "repeat": 1,
+      "group": 2,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.8556,
+        "save": 0.2244
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 25,
+        "util_mean": 0.157,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-f244ce/f00109_r1.png",
+        "sha256": "434637008e31c65b6fe76306401925a83504f5182f345ab22f2e0c01e58fc64d",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002592",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 5,
+      "config_id": "cfg-f244ce",
+      "frame": 162,
+      "repeat": 1,
+      "group": 2,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.7282,
+        "save": 0.053
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 25,
+        "util_mean": 0.157,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-f244ce/f00162_r1.png",
+        "sha256": "470d6b893d3baf4487c7d68d7177cf3756a9870afa1f7d218180258c4b199770",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002476",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 6,
+      "config_id": "cfg-f244ce",
+      "frame": 323,
+      "repeat": 1,
+      "group": 3,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.7906,
+        "save": 0.2146
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 24,
+        "util_mean": 0.09,
+        "util_max": 0.75,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-f244ce/f00323_r1.png",
+        "sha256": "67ac657378a1bcd6c00417ef03eaf8958a0c800bb5b7c4b962de8ca8d5a55b84",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002315",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 7,
+      "config_id": "cfg-f244ce",
+      "frame": 391,
+      "repeat": 1,
+      "group": 3,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 2.7914,
+        "save": 0.0545
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 24,
+        "util_mean": 0.09,
+        "util_max": 0.75,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-f244ce/f00391_r1.png",
+        "sha256": "878db7957c661c6e2895d35bf1e7c60b755d714b960aa2ad704f4cd33553047f",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002315",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 8,
+      "config_id": "cfg-2c25b8",
+      "frame": 109,
+      "repeat": 1,
+      "group": 4,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 4.5774,
+        "save": 0.2147
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 36,
+        "util_mean": 0.421,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-2c25b8/f00109_r1.png",
+        "sha256": "8854eccac5084dd3a43f0fbfc2a0525eb591f04fbfaef858ec6b161e3eb8840e",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002977",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 9,
+      "config_id": "cfg-2c25b8",
+      "frame": 162,
+      "repeat": 1,
+      "group": 4,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 4.7515,
+        "save": 0.0564
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 36,
+        "util_mean": 0.421,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-2c25b8/f00162_r1.png",
+        "sha256": "33d48a76a9e080a641423186a4db78618d6f1eba4ec056a403971aa7249c048d",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.003091",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 10,
+      "config_id": "cfg-2c25b8",
+      "frame": 323,
+      "repeat": 1,
+      "group": 5,
+      "cold": true,
+      "status": "ok",
+      "timings_s": {
+        "render": 4.5136,
+        "save": 0.2131
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 35,
+        "util_mean": 0.406,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-2c25b8/f00323_r1.png",
+        "sha256": "3b339bcfef8858b2f9a83cdb4c3b8c314c59044ad8e6561e2163f8e3ee4228b8",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.002906",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    },
+    {
+      "task_id": 11,
+      "config_id": "cfg-2c25b8",
+      "frame": 391,
+      "repeat": 1,
+      "group": 5,
+      "cold": false,
+      "status": "ok",
+      "timings_s": {
+        "render": 4.7342,
+        "save": 0.0528
+      },
+      "gpu": {
+        "source": "nvidia-smi",
+        "name": "Tesla T4",
+        "samples": 35,
+        "util_mean": 0.406,
+        "util_max": 0.99,
+        "mem_max_mib": 756.0
+      },
+      "output": {
+        "file": "frames/cfg-2c25b8/f00391_r1.png",
+        "sha256": "3e34053d0f35caf1e9953b1a1e9d0008e2ec0e8a8a59bca2ec99f8fbac56b51e",
+        "checks": {
+          "decodes": true,
+          "width": 540,
+          "height": 960,
+          "size_matches": true,
+          "uniform": false,
+          "black_fraction": 0.0,
+          "transparent": false,
+          "ok": true,
+          "reason": null
+        }
+      },
+      "warnings": [],
+      "cost": {
+        "kind": "estimated",
+        "amount_usd": "0.003049",
+        "basis": {
+          "pricing_table": "modal-2027-01-01",
+          "rate_per_s": "0.00022016"
+        }
+      }
+    }
+  ],
+  "checks": {
+    "blender_version_runtime": "5.3.1",
+    "file_version": 503,
+    "file_newer_than_runtime": false,
+    "missing_assets": [],
+    "python_drivers": 0,
+    "autorun_texts": 0,
+    "source_unchanged": true,
+    "scene": "Scene"
+  },
+  "warnings": [],
+  "cost_total": {
+    "kind": "estimated",
+    "amount_usd": "0.0308",
+    "includes": [
+      "container_startup",
+      "render",
+      "idle_scaledown"
+    ],
+    "excludes": [
+      "image_build",
+      "volume_storage",
+      "egress"
+    ]
+  },
+  "quality": [
+    {
+      "config_id": "cfg-6241df",
+      "reference": "cfg-2c25b8",
+      "frames": 4,
+      "psnr_db": {
+        "mean": 57.856,
+        "min": 57.374
+      },
+      "ssim": {
+        "mean": 0.99934,
+        "min": 0.99927
+      },
+      "good_enough": true,
+      "thresholds": {
+        "min_ssim": 0.98,
+        "min_psnr_db": 38.0
+      }
+    },
+    {
+      "config_id": "cfg-f244ce",
+      "reference": "cfg-2c25b8",
+      "frames": 4,
+      "psnr_db": {
+        "mean": 59.573,
+        "min": 59.163
+      },
+      "ssim": {
+        "mean": 0.99952,
+        "min": 0.99947
+      },
+      "good_enough": true,
+      "thresholds": {
+        "min_ssim": 0.98,
+        "min_psnr_db": 38.0
+      }
+    }
+  ],
+  "finished_at": "2027-01-01T12:32:33Z"
+}

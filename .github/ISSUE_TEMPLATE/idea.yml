@@ -1,0 +1,26 @@
+name: Idea
+description: Suggest a change or a new question RenderBench should answer.
+labels: [idea]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to find out, and why?
+      description: The rendering question or decision behind the idea helps more than a feature name.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you answer it today?
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like RenderBench to do?
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: I read the non-goals in docs/DESIGN.md section 1 (RenderBench is not a render farm).
+          required: true

@@ -170,3 +170,20 @@ def test_html_answer_previews_and_hostile_file_name(tmp_path):
     md = to_markdown(result, manifest)
     assert md.splitlines()[0].startswith("# RenderBench: ") and "<img src=x" not in md
     assert "**Cheapest setting that passes: 16 samples, T4**" in md
+
+
+def test_html_without_frames_still_renders(tmp_path):
+    result, manifest = _docs()
+    result["quality"] = [
+        {
+            "config_id": "cfg-a",
+            "reference": "cfg-a",
+            "frames": 1,
+            "psnr_db": {"mean": 40.0, "min": 40.0},
+            "ssim": {"mean": 0.99, "min": 0.99},
+            "good_enough": True,
+            "thresholds": {"min_ssim": 0.98, "min_psnr_db": 38.0},
+        }
+    ]
+    page = to_html(result, manifest, tmp_path)  # tmp_path holds no frames
+    assert "No previews" in page and "data:image/jpeg" not in page

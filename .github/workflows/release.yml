@@ -1,0 +1,33 @@
+# Manual only: builds and checks the packages and keeps them as a workflow artifact.
+# It creates no tag and no GitHub release, needs no secrets and never uploads to PyPI.
+# Publishing to PyPI is a separate, deliberate step that is not set up yet (see CONTRIBUTING.md).
+name: Build release packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - run: uv sync --frozen
+      - run: uv run --frozen pytest -m "not blender and not modal_paid"
+      - run: uv build --out-dir dist
+      - run: uv run --no-project --python 3.12 python scripts/check_dist.py dist
+      - name: Clean install smoke test
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
+          cd "$RUNNER_TEMP" && "$RUNNER_TEMP/clean/bin/renderbench" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: renderbench-dist
+          path: dist/
+          if-no-files-found: error

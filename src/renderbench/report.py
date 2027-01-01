@@ -308,7 +308,7 @@ def answer_lines(sm: dict, result: dict) -> dict:
         else:
             out["certainty"] = (
                 f"Estimated from {basis}{m['n_frames']} sampled frames. If the assumptions hold, the real "
-                "values fall in these ranges at least 90 % of the time."
+                "values fall in these ranges at least 90\u00a0% of the time."
                 + (
                     " With fewer than 5 sampled frames, treat the ranges as rough."
                     if m["n_frames"] < 5
@@ -603,6 +603,11 @@ def to_html(result: dict, manifest: dict, run_dir: Path | None = None) -> str:
 
     cards = comparisons(result, manifest, run_dir) if run_dir else []
     configs = manifest["plan"]["configs"]
+    if not cards and any(q.get("reference") for q in result.get("quality", [])):
+        parts.append(
+            '<p class="note">No previews: the rendered frames are not in this run directory '
+            "(not returned, or the directory was copied without them).</p>"
+        )
     if cards:
         parts.append("<h2>Candidate next to reference</h2>")
         parts.append(
@@ -747,11 +752,18 @@ def load_run(run_dir: Path) -> tuple[dict, dict]:
 
 
 def _frames_of(result: dict, run_dir: Path, config_id: str) -> dict[int, Path]:
-    return {
-        t["frame"]: run_dir / t["output"]["file"]
-        for t in result["tasks"]
-        if t["config_id"] == config_id and t["status"] == "ok" and t["repeat"] == 1 and t["output"]["file"]
-    }
+    """Returned frames of a config that are present in the run directory (first repeat only).
+
+    Frames can be missing: not returned (Modal's result limit) or left out of a copied run.
+    """
+    out = {}
+    for t in result["tasks"]:
+        file = (t.get("output") or {}).get("file")
+        if t["config_id"] == config_id and t["status"] == "ok" and t["repeat"] == 1 and file:
+            path = run_dir / file
+            if path.is_file():
+                out[t["frame"]] = path
+    return out
 
 
 def compare(run_dirs: list[Path], reference: tuple[Path, str] | None = None) -> list[dict]:

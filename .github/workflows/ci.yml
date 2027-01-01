@@ -32,6 +32,44 @@ jobs:
       - run: uv run --frozen ruff format --check .
       - run: uv run --frozen pytest -m "not blender and not modal_paid"
 
+  package:
+    name: build and clean install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Build wheel and sdist
+        run: uv build --out-dir dist
+      - name: Both licences are in both packages
+        run: uv run --no-project --python 3.12 python scripts/check_dist.py dist
+      - name: Install the wheel in a clean environment, outside the checkout
+        run: |
+          uv venv --python 3.12 "$RUNNER_TEMP/clean"
+          uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
+      - name: Quickstart without Blender
+        working-directory: ${{ runner.temp }}
+        run: |
+          if [ -x "$RUNNER_TEMP/clean/bin/renderbench" ]; then rb="$RUNNER_TEMP/clean/bin/renderbench"; else rb="$RUNNER_TEMP/clean/Scripts/renderbench.exe"; fi
+          ex="$GITHUB_WORKSPACE/docs/example/run"
+          "$rb" --version
+          "$rb" doctor || echo "doctor exited $? (expected: this runner has no Blender)"
+          "$rb" scenes list
+          "$rb" pricing show
+          "$rb" estimate "$ex" --frames 1-450 --parallel 3 --config cfg-6241df
+          "$rb" report "$ex" --format md > report.md
+          grep -q "Cheapest setting that passes" report.md
+          "$rb" schema result > /dev/null
+
   blender:
     name: real Blender 5.3.1 (Linux, CPU)
     runs-on: ubuntu-latest

@@ -1,0 +1,50 @@
+name: Bug report
+description: Something went wrong, or a number looks wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Security problems go through private reporting (see SECURITY.md), not here.
+        Before attaching files, check them: RenderBench keeps paths and account data out of run
+        directories, but your scene name or file name may still say more than you want.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command you ran
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: renderbench --version
+    validations:
+      required: true
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Backend
+      options: [local, modal, not a run]
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: OS, Blender version, GPU (if relevant)
+  - type: textarea
+    id: files
+    attributes:
+      label: manifest.json and result.json (or the relevant part)
+      description: Drag the files in, or paste the part that matters.
+  - type: textarea
+    id: output
+    attributes:
+      label: Terminal output or log excerpt
+      render: text
