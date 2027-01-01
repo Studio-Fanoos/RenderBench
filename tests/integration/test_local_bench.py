@@ -222,3 +222,30 @@ def test_doctor_modal_never_shows_credentials(capsys, monkeypatch, tmp_path):
     main(["doctor", "--backend", "modal"])
     out = capsys.readouterr().out
     assert "planted" not in out and "Modal credentials: token environment variables present" in out
+
+
+def test_builtin_scene_build_and_bench(tmp_path, fake_blender, capsys):
+    out = tmp_path / "scenes"
+    assert main(["scenes", "build", "all", "--out", str(out), "--blender", str(fake_blender)]) == 0
+    doc = json.loads((out / "glass_bottle.scene.json").read_text())
+    assert doc["scene"] == "glass_bottle" and doc["license"] == "CC0-1.0" and doc["fps"] == 30
+    assert (out / "glass_bottle.blend").read_bytes().startswith(b"BLENDER")
+    runs = tmp_path / "runs"
+    code = main(
+        ["bench", "--scene", "cardboard_box", "--blender", str(fake_blender), "--out", str(runs), *SMALL]
+    )
+    assert code == 0
+    result = json.loads(next(runs.iterdir()).joinpath("result.json").read_text())
+    assert all(g["timings_s"]["scene_build"] is not None for g in result["groups"])
+
+
+def test_modal_scene_build_offline(tmp_path, fake_blender, monkeypatch):
+    from renderbench.backends import modal_backend
+    from tests.fakes.fake_modal import FakeGateway
+
+    FakeGateway.configure([str(fake_blender)])
+    monkeypatch.setattr(modal_backend, "GATEWAY", FakeGateway)
+    out = tmp_path / "scenes"
+    assert main(["scenes", "build", "ceramic_mug", "--backend", "modal", "--out", str(out)]) == 0
+    assert FakeGateway.last.scene_build and FakeGateway.last.exited
+    assert (out / "ceramic_mug.scene.json").is_file()

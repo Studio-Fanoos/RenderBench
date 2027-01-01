@@ -76,13 +76,15 @@ def probe(scene):
     )
     for coll in collections:
         for block in coll:
-            anim = getattr(block, "animation_data", None)
-            if anim is None:
-                continue
-            for fcurve in anim.drivers:
-                drv = fcurve.driver
-                if drv.type == "SCRIPTED" and not drv.is_simple_expression:
-                    python_drivers += 1
+            # embedded node trees (materials, worlds, lights) carry their own drivers
+            for owner in (block, getattr(block, "node_tree", None)):
+                anim = getattr(owner, "animation_data", None)
+                if anim is None:
+                    continue
+                for fcurve in anim.drivers:
+                    drv = fcurve.driver
+                    if drv.type == "SCRIPTED" and not drv.is_simple_expression:
+                        python_drivers += 1
     autorun_texts = sum(1 for t in bpy.data.texts if t.use_module)
 
     r = scene.render

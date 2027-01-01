@@ -32,10 +32,12 @@ def runner_path() -> Path:
 
 
 def scene_script_path(name: str) -> Path:
-    path = Path(str(resources.files("renderbench") / "scenes" / f"{name}.py"))
-    if not name.isidentifier() or not path.is_file():
+    """The generator script for built-in scenes (one script builds every scene)."""
+    from renderbench.scenes import SCENES
+
+    if name not in SCENES:
         raise ValueError(f"unknown built-in scene {name!r}")
-    return path
+    return Path(str(resources.files("renderbench") / "scenes" / "build.py"))
 
 
 def run_process(
@@ -103,7 +105,18 @@ def _prepare_input(payload: dict, blender_cmd: list[str], work: Path) -> dict:
         target.write_bytes(src["bytes"])
         return {}
     script = scene_script_path(src["builtin_scene"])
-    cmd = [*blender_cmd, *BLENDER_SAFE_ARGS, "--python", str(script), "--", "--out", str(target)]
+    name = src["builtin_scene"]
+    cmd = [
+        *blender_cmd,
+        *BLENDER_SAFE_ARGS,
+        "--python",
+        str(script),
+        "--",
+        "--scene",
+        name,
+        "--out",
+        str(target),
+    ]
     t = time.monotonic()
     code, timed_out, lines, _ = run_process(cmd, work, SCENE_BUILD_TIMEOUT_S)
     if code != 0 or timed_out or not target.exists():

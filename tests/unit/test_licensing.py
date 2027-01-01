@@ -39,3 +39,18 @@ def test_blender_is_always_started_without_autoexec():
     assert "--disable-autoexec" in BLENDER_SAFE_ARGS
     assert "--factory-startup" in BLENDER_SAFE_ARGS
     assert "--enable-autoexec" not in BLENDER_SAFE_ARGS
+
+
+def test_scene_list_matches_the_generator():
+    import ast
+
+    from renderbench.execute import scene_script_path
+    from renderbench.scenes import SCENES
+
+    tree = ast.parse(scene_script_path("ceramic_mug").read_text(encoding="utf-8"))
+    generator = next(
+        n.value
+        for n in tree.body
+        if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SCENES"
+    )
+    assert sorted(k.value for k in generator.keys) == sorted(SCENES)
